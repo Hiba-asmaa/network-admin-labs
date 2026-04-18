@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab 6 — SFTP Demo</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=DM+Sans:wght@300;400;500;600;700&display=swap');
+:root{
+  --bg:#f0f7ff;--bg2:#e3eeff;--bg3:#d4e4ff;--panel:#fff;
+  --border:rgba(59,130,246,.15);--border2:rgba(59,130,246,.28);
+  --txt:#1a2540;--txt2:#3d5070;--txt3:#7a90b8;
+  --blue:#93c5fd;--blue2:#2563eb;--indigo:#a5b4fc;--indigo2:#4338ca;
+  --violet:#c4b5fd;--violet2:#7c3aed;--teal:#6ee7b7;--teal2:#059669;
+  --pink:#f9a8d4;--pink2:#db2777;--amber:#fde68a;--amber2:#d97706;
+  --red:#fca5a5;--red2:#dc2626;--cyan:#a5f3fc;--cyan2:#0891b2;
+  --green:#bbf7d0;--green2:#16a34a;--orange:#fed7aa;--orange2:#ea580c;
+  --shadow:0 2px 12px rgba(59,130,246,.1);--shadow2:0 4px 24px rgba(59,130,246,.18);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font-family:'DM Sans',sans-serif}
+
+/* NAV */
+nav{position:fixed;top:0;left:0;right:0;height:52px;background:var(--panel);
+  border-bottom:1px solid var(--border);display:flex;align-items:center;
+  justify-content:space-between;padding:0 20px;z-index:100;box-shadow:var(--shadow)}
+.nav-logo{font-size:14px;font-weight:700;color:var(--blue2);display:flex;align-items:center;gap:8px}
+.nav-badge{background:linear-gradient(135deg,var(--blue2),var(--indigo2));color:#fff;
+  font-size:9px;font-weight:700;padding:2px 8px;border-radius:10px;font-family:'JetBrains Mono',monospace}
+.nav-tabs{display:flex;gap:4px}
+.ntab{padding:6px 14px;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;border:none;
+  transition:all .2s;font-family:'DM Sans',sans-serif;background:transparent;color:var(--txt2)}
+.ntab:hover{background:var(--bg2)}
+.ntab.active{background:var(--blue2);color:#fff}
+.nav-right{display:flex;align-items:center;gap:10px}
+.speed-wrap{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--txt3)}
+.speed-wrap input{width:80px;accent-color:var(--blue2)}
+.stop-btn{padding:5px 12px;border-radius:7px;border:1px solid var(--red2);background:var(--red);
+  color:var(--red2);font-size:10px;font-weight:700;cursor:pointer;font-family:'JetBrains Mono',monospace}
+.stop-btn:hover{background:#fecaca}
+.mode-toggle{display:flex;background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:3px;gap:2px}
+.mbtn{padding:3px 12px;border-radius:12px;font-size:10px;font-weight:600;cursor:pointer;border:none;transition:all .2s;font-family:'JetBrains Mono',monospace}
+.mbtn.on{background:var(--blue2);color:#fff}
+.mbtn.off{background:transparent;color:var(--txt2)}
+.mbtn.off:hover{background:var(--bg3)}
+
+/* PAGES */
+.page{position:fixed;inset:52px 0 0;overflow:hidden;display:none}
+.page.active{display:flex}
+
+/* ══ PAGE 1 — TOPOLOGY ══ */
+#p1{flex-direction:column}
+.topo-hdr{padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.topo-title{font-size:14px;font-weight:700;color:var(--txt)}
+.topo-sub{font-size:10px;color:var(--txt3);margin-top:1px}
+.topo-btns{display:flex;gap:6px}
+.btn{padding:6px 14px;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;border:none;transition:all .2s;font-family:'DM Sans',sans-serif}
+.btn-p{background:linear-gradient(135deg,var(--blue2),var(--indigo2));color:#fff;box-shadow:0 2px 8px rgba(37,99,235,.25)}
+.btn-p:hover{opacity:.9;transform:translateY(-1px)}
+.btn-s{background:var(--bg2);border:1px solid var(--border2);color:var(--blue2)}
+.btn-s:hover{background:var(--bg3)}
+.topo-main{flex:1;display:grid;grid-template-columns:185px 1fr;overflow:hidden}
+
+/* sidebar */
+.sidebar{background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.sb-ttl{padding:9px 12px 7px;font-size:9px;font-weight:700;letter-spacing:1.5px;color:var(--txt3);
+  text-transform:uppercase;border-bottom:1px solid var(--border);flex-shrink:0}
+.sb-list{flex:1;overflow-y:auto}
+.sb-item{padding:7px 10px;display:flex;align-items:flex-start;gap:7px;cursor:pointer;
+  border-bottom:1px solid rgba(59,130,246,.06);transition:all .15s}
+.sb-item:hover{background:var(--bg2)}
+.sb-item.active{background:rgba(37,99,235,.08);border-left:2px solid var(--blue2)}
+.sb-item.done .snum{background:var(--teal);color:var(--teal2);border-color:var(--teal)}
+.sb-item.active .snum{background:var(--blue);color:var(--blue2);border-color:var(--blue)}
+.snum{min-width:18px;height:18px;border-radius:50%;background:var(--bg3);border:1px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;
+  color:var(--txt3);font-family:'JetBrains Mono',monospace;flex-shrink:0;margin-top:1px;transition:all .2s}
+.sl{font-size:10px;font-weight:600;color:var(--txt2);line-height:1.3}
+.sb-item.active .sl{color:var(--txt)}
+.ss{font-size:8px;color:var(--txt3);margin-top:1px}
+.sb-actions{padding:8px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:5px;flex-shrink:0}
+.abtn{width:100%;padding:7px 8px;border-radius:7px;font-size:10px;font-weight:600;cursor:pointer;
+  border:none;transition:all .2s;font-family:'DM Sans',sans-serif}
+.abtn.p{background:linear-gradient(135deg,var(--blue2),var(--indigo2));color:#fff}
+.abtn.p:hover{opacity:.9}
+.abtn.s{background:var(--bg2);border:1px solid var(--border2);color:var(--blue2)}
+.abtn.s:hover{background:var(--bg3)}
+.abtn.d{background:var(--red);border:1px solid var(--red2);color:var(--red2)}
+.abtn.d:hover{background:#fecaca}
+
+/* center */
+.center{display:flex;flex-direction:column;overflow:hidden}
+
+/* timeline */
+.tl-bar{padding:6px 14px;background:var(--panel);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;flex-shrink:0}
+.tls{display:flex;align-items:center;font-size:9px;font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--txt3)}
+.tld{width:22px;height:22px;border-radius:50%;background:var(--bg3);border:1px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;font-size:7px;transition:all .3s;margin-right:4px}
+.tls.active .tld{background:var(--blue);border-color:var(--blue2);color:var(--blue2);box-shadow:0 0 8px rgba(37,99,235,.3)}
+.tls.done .tld{background:var(--teal);border-color:var(--teal2);color:var(--teal2)}
+.tls.active .tll{color:var(--blue2)}.tls.done .tll{color:var(--teal2)}
+.tll{margin-right:4px}
+.tl-line{flex:1;height:1px;background:var(--border);min-width:6px;margin:0 2px}
+
+/* svg area */
+.svg-wrap{flex:1;position:relative;overflow:hidden}
+#topoSvg{width:100%;height:100%}
+
+/* packet tooltip */
+.pkt-tip{position:absolute;background:var(--panel);border:1.5px solid var(--blue2);
+  border-radius:10px;padding:10px 13px;font-family:'JetBrains Mono',monospace;font-size:10px;
+  color:var(--txt2);pointer-events:none;z-index:40;box-shadow:var(--shadow2);min-width:195px;display:none}
+.pkt-tip.show{display:block}
+.pkt-tip.pinned{pointer-events:all}
+.pt-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;
+  border-bottom:1px solid var(--border);padding-bottom:4px}
+.pt-proto{font-weight:700;font-size:11px}
+.pt-close{cursor:pointer;color:var(--txt3);font-size:13px}
+.pt-row{display:flex;justify-content:space-between;gap:8px;margin-bottom:2px}
+.pt-k{color:var(--txt3)}.pt-v{color:var(--txt);font-weight:600;font-size:9px;text-align:right;max-width:130px;white-space:pre-wrap}
+
+/* bottom panels */
+.bottom{flex-shrink:0;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--border);height:175px}
+.term-wrap{display:flex;flex-direction:column;overflow:hidden;border-right:1px solid var(--border);background:#0f1117}
+.term-bar{display:flex;align-items:center;gap:5px;padding:6px 10px;background:#1a1d27;flex-shrink:0;justify-content:space-between}
+.term-bar-l{display:flex;align-items:center;gap:5px}
+.tdot{width:9px;height:9px;border-radius:50%}
+.tbar-t{font-size:9px;color:#4b5280;margin-left:6px;font-family:'JetBrains Mono',monospace}
+.trb{font-size:9px;color:#4b5280;cursor:pointer;padding:1px 6px;border-radius:3px;
+  border:1px solid #2a2d3e;background:transparent}
+.trb:hover{background:#2a2d3e;color:#a5b4fc}
+#termOut{flex:1;overflow-y:auto;padding:8px 10px;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:1.8}
+.tc{color:#c4b5fd;white-space:pre-wrap;word-break:break-all}
+.to{color:#93c5fd}.tok{color:#6ee7b7}.ter{color:#fca5a5}.tw{color:#fde68a}
+.td{color:#374151}.ts-t{color:#fde68a;font-weight:700}.tb{color:#6ee7b7;font-size:12px;font-weight:700}
+.tprompt{color:#6ee7b7}
+
+/* analysis panel */
+.analysis{background:var(--panel);display:flex;flex-direction:column;overflow:hidden}
+.an-top{padding:9px 13px;border-bottom:1px solid var(--border);flex-shrink:0}
+.an-title{font-size:9px;font-weight:700;letter-spacing:1px;color:var(--txt3);text-transform:uppercase;margin-bottom:4px}
+.an-body{font-size:11px;color:var(--txt2);line-height:1.5}
+.an-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.atag{font-size:8px;font-weight:700;padding:2px 7px;border-radius:8px;font-family:'JetBrains Mono',monospace}
+.rt-wrap{flex:1;overflow-y:auto;padding:7px 13px}
+.rt-title{font-size:9px;font-weight:700;letter-spacing:1px;color:var(--txt3);text-transform:uppercase;margin-bottom:5px}
+.rt-row{display:flex;gap:6px;font-size:9px;font-family:'JetBrains Mono',monospace;padding:2px 4px;border-radius:3px;transition:all .2s}
+.rt-row.hl{background:rgba(37,99,235,.1);border-left:2px solid var(--blue2)}
+.rtd{color:var(--blue2);min-width:110px}.rtg{color:var(--pink2);min-width:75px}.rti{color:var(--teal2)}
+
+/* error overlay */
+.err-ov{display:none;position:absolute;inset:0;z-index:50;background:rgba(240,247,255,.88);
+  backdrop-filter:blur(4px);align-items:center;justify-content:center;flex-direction:column;gap:10px}
+.err-ov.show{display:flex}
+.err-box{background:var(--panel);border:1.5px solid var(--red2);border-radius:14px;
+  padding:22px 28px;text-align:center;max-width:300px;box-shadow:var(--shadow2)}
+.err-ico{font-size:30px;margin-bottom:6px}
+.err-ttl{font-size:14px;font-weight:700;color:var(--red2);margin-bottom:5px}
+.err-dsc{font-size:11px;color:var(--txt2);line-height:1.6}
+.err-cls{padding:7px 18px;border-radius:8px;background:var(--bg2);border:1px solid var(--border);
+  color:var(--txt2);font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif}
+.err-cls:hover{border-color:var(--red2);color:var(--red2)}
+
+/* ══ PAGE 2 — FLUX ══ */
+#p2{flex-direction:column;background:var(--bg)}
+.flux-hdr{padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--border);
+  flex-shrink:0;display:flex;align-items:center;justify-content:space-between}
+.flux-main{flex:1;display:grid;grid-template-columns:1fr 370px;overflow:hidden}
+.flux-left{display:flex;flex-direction:column;overflow:hidden}
+.flux-svg{flex:1;position:relative;overflow:hidden;background:var(--bg)}
+#fluxSvg{width:100%;height:100%}
+.flux-ws{flex-shrink:0;height:140px;background:var(--panel);border-top:1px solid var(--border);display:flex;flex-direction:column}
+.ws-hdr{padding:5px 12px;font-size:9px;font-weight:700;letter-spacing:1px;color:var(--txt3);
+  text-transform:uppercase;border-bottom:1px solid var(--border);background:var(--bg2);display:flex;align-items:center;gap:6px;flex-shrink:0}
+#wsRows{flex:1;overflow-y:auto;padding:2px 0}
+.ws-r{display:flex;align-items:center;gap:7px;padding:2px 10px;font-size:9px;
+  font-family:'JetBrains Mono',monospace;border-bottom:1px solid rgba(59,130,246,.05);
+  cursor:pointer;transition:background .15s;animation:fadeIn .2s ease}
+.ws-r:hover{background:var(--bg2)}
+.ws-r.selected{background:rgba(37,99,235,.08);border-left:2px solid var(--blue2)}
+.ws-n{color:var(--txt3);min-width:20px}.ws-src{color:var(--blue2)}.ws-arr{color:var(--txt3)}
+.ws-dst{color:var(--pink2)}.ws-port{color:var(--txt3);min-width:28px}
+.ws-info{color:var(--txt2);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wp{padding:1px 5px;border-radius:3px;font-size:8px;font-weight:700;min-width:36px;text-align:center}
+.wp.SSH{background:var(--orange);color:var(--orange2)}
+.wp.SFTP{background:var(--teal);color:var(--teal2)}
+.wp.DNS{background:var(--amber);color:var(--amber2)}
+.wp.TCP{background:var(--blue);color:var(--blue2)}
+.wp.ICMP{background:var(--pink);color:var(--pink2)}
+.wp.AUTH{background:var(--violet);color:var(--violet2)}
+.wp.DATA{background:var(--green);color:var(--green2)}
+.flux-right{border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;background:var(--panel)}
+.fr-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+.fr-tab{flex:1;padding:8px;font-size:10px;font-weight:600;cursor:pointer;text-align:center;
+  color:var(--txt3);border-bottom:2px solid transparent;transition:all .2s}
+.fr-tab.active{color:var(--blue2);border-bottom-color:var(--blue2)}
+.fr-content{flex:1;overflow-y:auto;padding:12px}
+.pkt-card{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:12px;margin-bottom:10px}
+.pkt-card-hdr{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.pkt-card-proto{padding:3px 10px;border-radius:6px;font-weight:700;font-size:10px}
+.pkt-card-step{font-size:9px;color:var(--txt3);flex:1;font-family:'JetBrains Mono',monospace}
+.pkt-card-body{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.pcf{display:flex;flex-direction:column;gap:1px}
+.pcf-k{font-size:8px;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px}
+.pcf-v{font-size:10px;color:var(--txt);font-weight:600;font-family:'JetBrains Mono',monospace}
+.pkt-payload{margin-top:8px;background:rgba(37,99,235,.05);border-radius:5px;padding:6px 8px}
+.pkt-payload-t{font-size:8px;color:var(--txt3);text-transform:uppercase;margin-bottom:3px}
+.pkt-payload-b{font-size:9px;color:var(--txt2);white-space:pre-wrap;line-height:1.6;font-family:'JetBrains Mono',monospace}
+.pkt-path{margin-top:8px;display:flex;align-items:center;gap:4px;font-size:9px;color:var(--txt3);font-family:'JetBrains Mono',monospace}
+.path-n{padding:2px 6px;background:var(--bg3);border-radius:4px;color:var(--txt);font-weight:600}
+.pkt-analysis{margin-top:8px;padding:6px 8px;background:rgba(16,185,129,.08);
+  border-left:2px solid var(--teal2);border-radius:0 5px 5px 0;font-size:9px;color:var(--txt2);line-height:1.6}
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100%;color:var(--txt3);text-align:center;gap:8px}
+.empty-ico{font-size:30px}.empty-t{font-size:12px;font-weight:600}.empty-s{font-size:10px}
+.hist-item{display:flex;gap:10px;margin-bottom:10px;cursor:pointer}
+.hist-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;margin-top:3px}
+.hist-body{flex:1}
+.hist-step{font-size:9px;color:var(--txt3);font-family:'JetBrains Mono',monospace}
+.hist-desc{font-size:10px;color:var(--txt2);margin-top:1px}
+.hist-cmd{font-size:9px;color:var(--blue2);font-family:'JetBrains Mono',monospace;
+  background:rgba(37,99,235,.08);padding:2px 6px;border-radius:4px;margin-top:3px;display:inline-block}
+
+/* ══ PAGE 3 — SLIDES ══ */
+#p3{flex-direction:column;background:var(--bg)}
+.slides-nav{padding:10px 22px;background:var(--panel);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.slide-dots{display:flex;gap:6px}
+.sdot{width:8px;height:8px;border-radius:50%;background:var(--bg3);cursor:pointer;
+  border:1px solid var(--border2);transition:all .2s}
+.sdot.active{background:var(--blue2);border-color:var(--blue2)}
+.slides-wrap{flex:1;overflow:hidden;position:relative}
+.slide{position:absolute;inset:0;padding:20px 28px;overflow-y:auto;display:none;animation:sIn .3s ease}
+.slide.active{display:block}
+@keyframes sIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}
+.slide-num{font-size:9px;font-weight:700;letter-spacing:1.5px;color:var(--txt3);text-transform:uppercase;font-family:'JetBrains Mono',monospace;margin-bottom:5px}
+.slide-title{font-size:18px;font-weight:700;color:var(--txt);margin-bottom:3px}
+.slide-sub{font-size:11px;color:var(--txt3);margin-bottom:14px}
+.slide-sep{height:2px;background:linear-gradient(90deg,var(--blue2),transparent);margin-bottom:14px}
+.slide-body{display:flex;flex-direction:column;gap:12px}
+.s2col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.s3col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.info-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.ic-title{font-size:11px;font-weight:700;color:var(--txt);margin-bottom:7px;display:flex;align-items:center;gap:6px}
+.ic-ico{font-size:15px}
+.ic-body{font-size:11px;color:var(--txt2);line-height:1.55}
+.dev-card{background:var(--panel);border-radius:10px;padding:12px 14px;border:1.5px solid}
+.dc-name{font-size:12px;font-weight:700;margin-bottom:3px}
+.dc-ip{font-family:'JetBrains Mono',monospace;font-size:9px;margin-bottom:7px;color:var(--txt2)}
+.dc-tags{display:flex;flex-wrap:wrap;gap:4px}
+.dc-tag{font-size:8px;font-weight:600;padding:2px 7px;border-radius:6px;font-family:'JetBrains Mono',monospace}
+.step-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:8px}
+.sc-hdr{padding:9px 13px;display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--border)}
+.sc-num{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:9px;font-weight:700;font-family:'JetBrains Mono',monospace;flex-shrink:0}
+.sc-title{font-size:11px;font-weight:700;color:var(--txt)}
+.sc-body{padding:10px 13px}
+.cmd-block{background:#0f1117;border-radius:7px;padding:9px 11px;
+  font-family:'JetBrains Mono',monospace;font-size:10px;color:#c4b5fd;
+  line-height:1.7;white-space:pre-wrap;word-break:break-all;margin-bottom:7px}
+.cmd-block .cmt{color:#374151}.cmd-block .out{color:#6ee7b7}.cmd-block .err{color:#fca5a5}
+.analysis-box{background:rgba(16,185,129,.08);border-left:2px solid var(--teal2);
+  border-radius:0 7px 7px 0;padding:7px 11px;font-size:10px;color:var(--txt2);line-height:1.6}
+.analysis-box .albl{font-size:8px;font-weight:700;color:var(--teal2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+.test-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.test-cmd-box{background:var(--panel);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.test-cmd-hdr{padding:5px 10px;background:var(--bg2);font-size:8px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px}
+.test-cmd-body{padding:7px 10px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--txt2)}
+.test-out{color:var(--teal2)}
+.test-ok{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;
+  font-size:8px;font-weight:700;background:var(--teal);color:var(--teal2);border:1px solid rgba(16,185,129,.3);margin-top:4px}
+.flow-steps{display:flex;flex-direction:column;gap:8px}
+.flow-step{display:flex;gap:10px;align-items:flex-start}
+.flow-step-num{width:20px;height:20px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.flow-step-body{flex:1}
+.flow-step-title{font-size:11px;font-weight:700;color:var(--txt);margin-bottom:2px}
+.flow-step-desc{font-size:10px;color:var(--txt2);line-height:1.5}
+.ssl-table{width:100%;border-collapse:collapse;font-size:10px;font-family:'JetBrains Mono',monospace}
+.ssl-table th{background:var(--bg2);padding:5px 9px;text-align:left;font-size:8px;color:var(--txt3);font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.ssl-table td{padding:4px 9px;border-bottom:1px solid var(--border);color:var(--txt2)}
+.ssl-table tr:hover td{background:var(--bg2)}
+.snav-btns{display:flex;gap:8px}
+.snb{padding:6px 16px;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;border:none;font-family:'DM Sans',sans-serif;transition:all .2s}
+.snb.prev{background:var(--bg2);border:1px solid var(--border2);color:var(--txt2)}
+.snb.prev:hover{background:var(--bg3)}
+.snb.next{background:var(--blue2);color:#fff}
+.snb.next:hover{opacity:.9}
+
+@keyframes fadeIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--blue);border-radius:4px}
+</style>
+</head>
+<body>
+<nav>
+  <div class="nav-logo">
+    <div class="nav-badge">LAB 6</div>
+    SFTP — Secure File Transfer Protocol
+  </div>
+  <div class="nav-tabs">
+    <button class="ntab active" onclick="showPage(1)">🗺 Topologie</button>
+    <button class="ntab" onclick="showPage(2)">📦 Flux SFTP</button>
+    <button class="ntab" onclick="showPage(3)">📋 Étapes Lab</button>
+  </div>
+  <div class="nav-right">
+    <div class="mode-toggle">
+      <button class="mbtn on" id="mPed" onclick="setMode('ped')">Pédagogique</button>
+      <button class="mbtn off" id="mReal" onclick="setMode('real')">Réel</button>
+    </div>
+    <div class="speed-wrap">
+      <span>Vitesse:</span>
+      <input type="range" id="spd" min="1" max="10" value="2" oninput="setSpeed(this.value)">
+      <span id="spdLbl">Lente</span>
+    </div>
+    <button class="stop-btn" id="stopBtn" onclick="doStop()">⏹ STOP</button>
+  </div>
+</nav>
+
+<!-- PAGE 1 -->
+<div class="page active" id="p1">
+  <div class="topo-hdr">
+    <div><div class="topo-title">Lab 6 — SFTP sur namespace WEB (192.168.40.2)</div>
+      <div class="topo-sub">Basé sur Lab0+Lab3+Lab4+Lab5 — SFTP via OpenSSH sur port 22</div></div>
+    <div class="topo-btns">
+      <button class="btn btn-s" onclick="runAll()">▶ Run All</button>
+      <button class="btn btn-p" onclick="nextStep()">Next →</button>
+    </div>
+  </div>
+  <div class="topo-main">
+    <div class="sidebar">
+      <div class="sb-ttl">Étapes Lab 6</div>
+      <div class="sb-list" id="stepsList"></div>
+      <div class="sb-actions">
+        <button class="abtn p" onclick="runAll()">▶ Run All</button>
+        <button class="abtn s" onclick="nextStep()">Next →</button>
+        <button class="abtn s" onclick="showTests()">⚡ Tests</button>
+        <button class="abtn d" onclick="cycleError()">⚠ Error</button>
+        <button class="abtn s" onclick="resetAll()">↺ Reset</button>
+      </div>
+    </div>
+    <div class="center">
+      <div class="tl-bar">
+        <div class="tls" id="tl-ns"><div class="tld">NS</div><span class="tll">Lab0+3+4</span></div>
+        <div class="tl-line"></div>
+        <div class="tls" id="tl-https"><div class="tld">LAB5</div><span class="tll">HTTPS</span></div>
+        <div class="tl-line"></div>
+        <div class="tls" id="tl-ssh"><div class="tld">SSH</div><span class="tll">OpenSSH</span></div>
+        <div class="tl-line"></div>
+        <div class="tls" id="tl-user"><div class="tld">USR</div><span class="tll">sftpuser</span></div>
+        <div class="tl-line"></div>
+        <div class="tls" id="tl-chroot"><div class="tld">CHR</div><span class="tll">Chroot</span></div>
+        <div class="tl-line"></div>
+        <div class="tls" id="tl-sftp"><div class="tld">SFTP</div><span class="tll">Transfer</span></div>
+        <div class="tl-line"></div>
+        <div class="tls" id="tl-test"><div class="tld">TEST</div><span class="tll">Validation</span></div>
+      </div>
+      <div class="svg-wrap">
+        <svg id="topoSvg" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="pkt-tip" id="pktTip">
+          <div class="pt-hdr">
+            <span class="pt-proto" id="ptProto">-</span>
+            <span class="pt-close" onclick="closeTip()">✕</span>
+          </div>
+          <div class="pt-row"><span class="pt-k">SRC IP</span><span class="pt-v" id="ptSrc">-</span></div>
+          <div class="pt-row"><span class="pt-k">DST IP</span><span class="pt-v" id="ptDst">-</span></div>
+          <div class="pt-row"><span class="pt-k">Port</span><span class="pt-v" id="ptPort">-</span></div>
+          <div class="pt-row"><span class="pt-k">Payload</span><span class="pt-v" id="ptPay">-</span></div>
+        </div>
+        <div class="err-ov" id="errOv">
+          <div class="err-box"><div class="err-ico">⛔</div>
+            <div class="err-ttl" id="errTtl"></div>
+            <div class="err-dsc" id="errDsc"></div></div>
+          <button class="err-cls" onclick="hideErr()">Fermer</button>
+        </div>
+      </div>
+      <div class="bottom">
+        <div class="term-wrap">
+          <div class="term-bar">
+            <div class="term-bar-l">
+              <div class="tdot" style="background:#ff5f57"></div>
+              <div class="tdot" style="background:#febc2e"></div>
+              <div class="tdot" style="background:#28c840"></div>
+              <div class="tbar-t">root@ubuntu — Lab 6 SFTP</div>
+            </div>
+            <div style="display:flex;gap:4px">
+              <button class="trb" onclick="chgFont(-1)">A-</button>
+              <button class="trb" onclick="chgFont(1)">A+</button>
+              <button class="trb" onclick="toggleTerm()">⇕</button>
+            </div>
+          </div>
+          <div id="termOut"><div class="td"># Lab 6 — SFTP | Cliquez une étape</div><br></div>
+        </div>
+        <div class="analysis">
+          <div class="an-top">
+            <div class="an-title">Analyse technique</div>
+            <div class="an-body" id="anBody">Sélectionnez une étape pour l'analyse.</div>
+            <div class="an-tags" id="anTags"></div>
+          </div>
+          <div class="rt-wrap">
+            <div class="rt-title">Table de routage — GATEWAY</div>
+            <div class="rt-row" id="rt0"><span class="rtd">192.168.10.0/24</span><span class="rtg">veth-gw1</span><span class="rti">LAN1</span></div>
+            <div class="rt-row" id="rt1"><span class="rtd">192.168.20.0/24</span><span class="rtg">veth-gw2</span><span class="rti">LAN2</span></div>
+            <div class="rt-row" id="rt2"><span class="rtd">192.168.30.0/24</span><span class="rtg">veth-gw-dns</span><span class="rti">DNS</span></div>
+            <div class="rt-row" id="rt3"><span class="rtd">192.168.40.0/24</span><span class="rtg">veth-gw-web</span><span class="rti">WEB/SFTP</span></div>
+            <div class="rt-row" id="rt4"><span class="rtd">0.0.0.0/0</span><span class="rtg">veth-gw-isp</span><span class="rti">WAN</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 2 -->
+<div class="page" id="p2">
+  <div class="flux-hdr">
+    <div><div class="topo-title">Flux SFTP complet — PC1 → WEB (port 22)</div>
+      <div class="topo-sub">Connexion SSH → Authentification → Chroot → Transfert fichier chiffré</div></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-s" onclick="runFlux()">▶ Flux SFTP</button>
+      <button class="btn btn-p" onclick="runFullFlux()">▶ Flux complet</button>
+      <button class="btn btn-s" onclick="resetFlux()">↺ Reset</button>
+    </div>
+  </div>
+  <div class="flux-main">
+    <div class="flux-left">
+      <div class="flux-svg"><svg id="fluxSvg" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <div class="flux-ws">
+        <div class="ws-hdr">🔬 Capture — tcpdump veth-gw-web port 22</div>
+        <div id="wsRows"></div>
+      </div>
+    </div>
+    <div class="flux-right">
+      <div class="fr-tabs">
+        <div class="fr-tab active" id="frt1" onclick="frTab(1)">Détail paquet</div>
+        <div class="fr-tab" id="frt2" onclick="frTab(2)">Historique</div>
+      </div>
+      <div class="fr-content" id="frc1">
+        <div class="empty-state"><div class="empty-ico">🔒</div>
+          <div class="empty-t">Aucun paquet SFTP</div>
+          <div class="empty-s">Lancez la simulation SFTP</div></div>
+      </div>
+      <div class="fr-content" id="frc2" style="display:none">
+        <div id="histCont"><div class="empty-state"><div class="empty-ico">📋</div>
+          <div class="empty-t">Lancez la simulation</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 3 -->
+<div class="page" id="p3">
+  <div class="slides-nav">
+    <div style="display:flex;align-items:center;gap:12px">
+      <span style="font-size:12px;font-weight:700;color:var(--txt)" id="slideLabel">Slide 1 / 8</span>
+      <div class="slide-dots" id="slideDots"></div>
+    </div>
+    <div class="snav-btns">
+      <button class="snb prev" onclick="prevSlide()">← Précédent</button>
+      <button class="snb next" onclick="nextSlide()">Suivant →</button>
+    </div>
+  </div>
+  <div class="slides-wrap" id="slidesWrap"></div>
+</div>
+
+<script>
+const NS='http://www.w3.org/2000/svg';
+const MODE={v:'ped'};
+let curStep=-1,running=false,stopped=false,termSz=10,termExpanded=false;
+let animSpeed=2,wsN=1,pktPinned=false,fluxRunning=false,fluxStopped=false;
+let fluxHist=[],curSlide=0;
+
+function getFrameDelay(){return Math.round(210-(animSpeed-1)*19);}
+function getCmdDelay(){return Math.round(22-(animSpeed-1)*1.8);}
+function setSpeed(v){animSpeed=parseInt(v);const l=['','Très lente','Lente','Normale','Rapide','Rapide','V. rapide','V. rapide','Ultra','Ultra','Max'];document.getElementById('spdLbl').textContent=l[animSpeed]||'';}
+function doStop(){stopped=true;fluxStopped=true;running=false;fluxRunning=false;document.getElementById('stopBtn').textContent='▶ Reprendre';document.getElementById('stopBtn').onclick=doResume;}
+function doResume(){stopped=false;fluxStopped=false;document.getElementById('stopBtn').textContent='⏹ STOP';document.getElementById('stopBtn').onclick=doStop;}
+
+function showPage(n){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.ntab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('p'+n).classList.add('active');
+  document.querySelectorAll('.ntab')[n-1].classList.add('active');
+  if(n===2)buildFluxSvg();
+  if(n===3)buildSlides();
+}
+
+// ── TERMINAL ──
+function tAdd(html){const o=document.getElementById('termOut');const d=document.createElement('div');d.innerHTML=html;o.appendChild(d);o.scrollTop=o.scrollHeight;}
+function typeCmd(text,done){
+  if(stopped){if(done)done();return;}
+  const o=document.getElementById('termOut');const d=document.createElement('div');d.style.whiteSpace='pre-wrap';o.appendChild(d);
+  let i=0;const delay=getCmdDelay();
+  function tick(){if(stopped){d.innerHTML=`<span class="tprompt">$ </span><span class="tc">${text}</span>`;if(done)done();return;}
+    d.innerHTML=`<span class="tprompt">$ </span><span class="tc">${text.slice(0,i+1)}</span>`;o.scrollTop=o.scrollHeight;i++;
+    if(i>=text.length){if(done)done();}else setTimeout(tick,delay);}
+  tick();
+}
+function runCmds(cmds,idx,done){
+  if(stopped||idx>=cmds.length){if(done)done();return;}
+  const c=cmds[idx];
+  typeCmd(c.c,()=>{setTimeout(()=>{if(!stopped){const cl=c.t==='big'?'tb':c.t==='ok'?'tok':c.t==='warn'?'tw':'ter';c.o.split('\n').forEach(l=>tAdd(`<span class="${cl}">${l}</span>`));tAdd('');}setTimeout(()=>runCmds(cmds,idx+1,done),stopped?0:200);},stopped?0:180);});
+}
+function chgFont(d){termSz=Math.max(8,Math.min(15,termSz+d));document.getElementById('termOut').style.fontSize=termSz+'px';}
+function toggleTerm(){const b=document.querySelector('.bottom'),tp=document.querySelector('.term-wrap');termExpanded=!termExpanded;const h=termExpanded?'340px':'175px';b.style.height=h;tp.style.height=h;if(termExpanded)document.getElementById('termOut').style.fontSize='11px';}
+
+// ── DEVICES ──
+const DEV={
+  GW: {x:310,y:175,w:100,h:58,label:'GATEWAY',ip:'10.1/20.1/30.1/40.1',color:'#818cf8',fill:'#eef2ff',icon:'⚡'},
+  PC1:{x:60, y:80, w:80,h:55,label:'PC1',    ip:'192.168.10.10',color:'#60a5fa',fill:'#eff6ff',icon:'💻'},
+  PC2:{x:60, y:260,w:80,h:55,label:'PC2',    ip:'192.168.20.10',color:'#60a5fa',fill:'#eff6ff',icon:'💻'},
+  DNS:{x:490,y:80, w:80,h:55,label:'DNS',    ip:'192.168.30.2', color:'#fbbf24',fill:'#fffbeb',icon:'📡'},
+  WEB:{x:490,y:260,w:90,h:58,label:'WEB+SFTP',ip:'192.168.40.2',color:'#34d399',fill:'#ecfdf5',icon:'🔒'},
+  ISP:{x:645,y:175,w:80,h:55,label:'ISP',   ip:'209.165.200.225',color:'#f87171',fill:'#fff1f2',icon:'☁️'},
+};
+const LINKS=[
+  {id:'lPC1GW',a:'PC1',b:'GW', lbl:'veth-pc1/gw1'},
+  {id:'lPC2GW',a:'PC2',b:'GW', lbl:'veth-pc2/gw2'},
+  {id:'lGWDNS',a:'GW', b:'DNS',lbl:'veth-gw-dns'},
+  {id:'lGWWEB',a:'GW', b:'WEB',lbl:'veth-gw-web'},
+  {id:'lGWISP',a:'GW', b:'ISP',lbl:'veth-gw-isp'},
+];
+const VIS={GW:false,PC1:false,PC2:false,DNS:false,WEB:false,ISP:false};
+const LVIS={};
+const STEP_REVEAL=[
+  {devs:[],links:[]},
+  {devs:['GW','PC1','PC2'],links:['lPC1GW','lPC2GW']},
+  {devs:['ISP'],links:['lGWISP']},
+  {devs:['DNS'],links:['lGWDNS']},
+  {devs:['WEB'],links:['lGWWEB']},
+  {devs:[],links:[]},{devs:[],links:[]},{devs:[],links:[]},{devs:[],links:[]},{devs:[],links:[]},
+];
+
+function devCx(k,svg){const d=DEV[k];const r=svg.getBoundingClientRect();const W=r.width||760,H=r.height||360;return[(d.x+d.w/2)*(W/760),(d.y+d.h/2)*(H/400)];}
+function findLink(a,b){const m={'PC1-GW':'lPC1GW','GW-PC1':'lPC1GW','PC2-GW':'lPC2GW','GW-PC2':'lPC2GW','GW-DNS':'lGWDNS','DNS-GW':'lGWDNS','GW-WEB':'lGWWEB','WEB-GW':'lGWWEB','GW-ISP':'lGWISP','ISP-GW':'lGWISP'};return m[`${a}-${b}`];}
+
+function buildSVG(anim){
+  const svg=document.getElementById('topoSvg');
+  const r=svg.getBoundingClientRect();const W=r.width||760,H=r.height||360;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.querySelectorAll('.dev-g,.lnk-g,.lnk-lbl').forEach(e=>e.remove());
+  const sX=W/760,sY=H/400;
+  LINKS.forEach(lnk=>{
+    if(!LVIS[lnk.id])return;
+    const[x1,y1]=devCx(lnk.a,svg),[x2,y2]=devCx(lnk.b,svg);
+    const g=document.createElementNS(NS,'g');g.className='lnk-g';g.id='g-'+lnk.id;
+    const line=document.createElementNS(NS,'line');
+    line.setAttribute('x1',x1);line.setAttribute('y1',y1);line.setAttribute('x2',x2);line.setAttribute('y2',y2);
+    line.setAttribute('stroke','rgba(59,130,246,0.22)');line.setAttribute('stroke-width','2');line.setAttribute('stroke-dasharray','5 5');line.id='line-'+lnk.id;
+    g.appendChild(line);svg.appendChild(g);
+    if(MODE.v==='real'){const mid=[(x1+x2)/2,(y1+y2)/2];const t=document.createElementNS(NS,'text');t.className='lnk-lbl';t.setAttribute('x',mid[0]);t.setAttribute('y',mid[1]-6);t.setAttribute('text-anchor','middle');t.setAttribute('font-size','8');t.setAttribute('font-family','JetBrains Mono,monospace');t.setAttribute('fill','rgba(59,130,246,0.5)');t.textContent=lnk.lbl;svg.appendChild(t);}
+  });
+  Object.entries(DEV).forEach(([k,d])=>{
+    if(!VIS[k])return;
+    const w=d.w*sX,h=d.h*sY,x=d.x*sX,y=d.y*sY;
+    const g=document.createElementNS(NS,'g');g.className='dev-g';g.id='dev-'+k;
+    if(anim){g.style.opacity='0';g.style.transition='opacity .5s ease';setTimeout(()=>{g.style.opacity='1';},50);}
+    const sh=document.createElementNS(NS,'rect');sh.setAttribute('x',x+2);sh.setAttribute('y',y+3);sh.setAttribute('width',w);sh.setAttribute('height',h);sh.setAttribute('rx',10);sh.setAttribute('fill','rgba(59,130,246,.06)');g.appendChild(sh);
+    const r2=document.createElementNS(NS,'rect');r2.setAttribute('x',x);r2.setAttribute('y',y);r2.setAttribute('width',w);r2.setAttribute('height',h);r2.setAttribute('rx',10);r2.setAttribute('fill',d.fill);r2.setAttribute('stroke',d.color);r2.setAttribute('stroke-width','1.5');g.appendChild(r2);
+    const ic=document.createElementNS(NS,'text');ic.setAttribute('x',x+w/2);ic.setAttribute('y',y+h*.41);ic.setAttribute('text-anchor','middle');ic.setAttribute('font-size',String(13*sY));ic.setAttribute('dominant-baseline','middle');ic.textContent=d.icon;g.appendChild(ic);
+    const lb=document.createElementNS(NS,'text');lb.setAttribute('x',x+w/2);lb.setAttribute('y',y+h*.67);lb.setAttribute('text-anchor','middle');lb.setAttribute('font-size',String(8.5*sY));lb.setAttribute('font-weight','700');lb.setAttribute('font-family','DM Sans,sans-serif');lb.setAttribute('fill',d.color);lb.setAttribute('dominant-baseline','middle');lb.textContent=d.label;g.appendChild(lb);
+    const ip=document.createElementNS(NS,'text');ip.setAttribute('x',x+w/2);ip.setAttribute('y',y+h*.86);ip.setAttribute('text-anchor','middle');ip.setAttribute('font-size',String(6.5*sY));ip.setAttribute('font-family','JetBrains Mono,monospace');ip.setAttribute('fill','rgba(75,82,128,.7)');ip.setAttribute('dominant-baseline','middle');ip.textContent=d.ip.split('\n')[0];g.appendChild(ip);
+    g.style.cursor='pointer';
+    g.addEventListener('mouseenter',()=>{r2.setAttribute('stroke-width','2.5');});
+    g.addEventListener('mouseleave',()=>{r2.setAttribute('stroke-width','1.5');});
+    svg.appendChild(g);
+  });
+}
+function revealStep(i,anim){const r=STEP_REVEAL[i];if(!r)return;r.devs.forEach(k=>{VIS[k]=true;});r.links.forEach(id=>{LVIS[id]=true;});buildSVG(anim);}
+
+// ── PACKET ANIMATION ──
+function animPkt(svg,fromK,toK,color,proto,detail,onDone){
+  if(stopped){if(onDone)onDone();return;}
+  const[x1,y1]=devCx(fromK,svg),[x2,y2]=devCx(toK,svg);
+  const lid=findLink(fromK,toK);
+  if(lid){const line=document.getElementById('line-'+lid);if(line){line.setAttribute('stroke',color);line.setAttribute('stroke-opacity','0.9');line.setAttribute('stroke-dasharray','none');setTimeout(()=>{if(line){line.setAttribute('stroke','rgba(59,130,246,.22)');line.setAttribute('stroke-dasharray','5 5');}},1500);}}
+  const pkt=document.createElementNS(NS,'circle');pkt.setAttribute('r','7');pkt.setAttribute('fill',color);pkt.setAttribute('opacity','0.9');
+  const ptxt=document.createElementNS(NS,'text');ptxt.setAttribute('font-size','8');ptxt.setAttribute('fill',color);ptxt.setAttribute('font-family','JetBrains Mono,monospace');ptxt.setAttribute('font-weight','700');
+  svg.appendChild(pkt);svg.appendChild(ptxt);
+  if(detail)showTip(detail,x1,y1,proto,svg);
+  pkt.style.cursor='pointer';
+  pkt.addEventListener('click',()=>{if(detail){pktPinned=true;showTip(detail,x1,y1,proto,svg);}});
+  const steps=32,dx=(x2-x1)/steps,dy=(y2-y1)/steps;let s=0;
+  pkt.setAttribute('cx',x1);pkt.setAttribute('cy',y1);
+  const fd=getFrameDelay();
+  function tick(){if(stopped){try{svg.removeChild(pkt);svg.removeChild(ptxt);}catch(e){}hideTip();if(onDone)onDone();return;}
+    s++;const cx=x1+dx*s,cy=y1+dy*s;pkt.setAttribute('cx',cx);pkt.setAttribute('cy',cy);ptxt.setAttribute('x',cx+9);ptxt.setAttribute('y',cy-5);ptxt.textContent=proto;
+    if(detail&&!pktPinned)moveTip(cx,cy,svg);
+    if(s>=steps){try{svg.removeChild(pkt);svg.removeChild(ptxt);}catch(e){}if(!pktPinned)hideTip();if(onDone)onDone();}else setTimeout(tick,fd);}
+  tick();
+}
+function animHops(svg,hops,color,proto,detail,onDone){
+  let i=0;function go(){if(stopped){if(onDone)onDone();return;}if(i>=hops.length-1){if(onDone)onDone();return;}animPkt(svg,hops[i],hops[i+1],color,proto,i===0?detail:null,()=>{i++;setTimeout(go,stopped?0:150);});}go();
+}
+
+function showTip(d,x,y,proto,svg){
+  const tip=document.getElementById('pktTip');
+  document.getElementById('ptProto').textContent=proto||d.proto||'-';document.getElementById('ptProto').style.color=d.color||'var(--blue2)';
+  document.getElementById('ptSrc').textContent=d.src||'-';document.getElementById('ptDst').textContent=d.dst||'-';
+  document.getElementById('ptPort').textContent=d.port||'-';document.getElementById('ptPay').textContent=d.payload||'-';
+  const wrap=document.querySelector('.svg-wrap');if(!wrap)return;const wR=wrap.getBoundingClientRect();const sR=svg.getBoundingClientRect();
+  const W=sR.width||760,H=sR.height||360;const px=(x/W)*sR.width,py=(y/H)*sR.height;
+  tip.style.left=Math.min(px+12,wR.width-210)+'px';tip.style.top=Math.max(py-70,4)+'px';tip.classList.add('show');
+}
+function moveTip(x,y,svg){if(pktPinned)return;const tip=document.getElementById('pktTip');if(!tip.classList.contains('show'))return;const wrap=document.querySelector('.svg-wrap');if(!wrap)return;const sR=svg.getBoundingClientRect();const W=sR.width||760,H=sR.height||360;const px=(x/W)*sR.width,py=(y/H)*sR.height;const wR=wrap.getBoundingClientRect();tip.style.left=Math.min(px+12,wR.width-210)+'px';tip.style.top=Math.max(py-70,4)+'px';}
+function hideTip(){if(!pktPinned)document.getElementById('pktTip').classList.remove('show');}
+function closeTip(){pktPinned=false;document.getElementById('pktTip').classList.remove('show','pinned');}
+
+// ── STEPS ──
+const STEPS=[
+ {id:0,label:'Nettoyage',sub:'Suppr. env. existant',color:'#fca5a5',
+  cmds:[{c:'for NS in PC1 PC2 GATEWAY DNS WEB ISP; do\n  ip netns del $NS 2>/dev/null || true\ndone',o:'[-] Suppression namespaces OK',t:'ok'},{c:'iptables -t nat -F && iptables -F FORWARD',o:'Tables NAT vidées',t:'warn'},{c:'pkill apache2 named sshd 2>/dev/null || true',o:'Services arrêtés',t:'warn'}],
+  exp:'Nettoyage complet avant Lab 6 : suppression namespaces, règles iptables, processus résiduels (apache2, named, sshd).',tags:[{l:'ip netns del',c:'#818cf8'},{l:'iptables -F',c:'#f87171'},{l:'pkill',c:'#fbbf24'}],tl:null,rt:null,pkts:[]},
+ {id:1,label:'Lab0+3 : Namespaces',sub:'IPs, veth, SNAT',color:'#93c5fd',
+  cmds:[{c:'# Exécution Lab0 (namespaces) + Lab3 (SNAT)\nbash ~/network-admin/lab0/setup-lab0.sh\nbash ~/network-admin/lab3/enable_static_nat.sh',o:'[✓] Namespaces PC1 PC2 GATEWAY ISP créés\n[✓] SNAT MASQUERADE configuré\n[✓] IP forwarding activé',t:'ok'},{c:'ip netns exec PC1 ping -c 1 192.168.10.1',o:'64 bytes from 192.168.10.1: ttl=64 time=0.12ms\n[✓] Connectivité LAN OK',t:'ok'}],
+  exp:'Prérequis : Lab0 (namespaces + veth + IPs) et Lab3 (SNAT MASQUERADE) doivent être opérationnels avant Lab6.',tags:[{l:'Lab0',c:'#60a5fa'},{l:'Lab3 SNAT',c:'#fbbf24'},{l:'ip_forward',c:'#34d399'}],tl:'tl-ns',rt:null,
+  pkts:[{hops:['PC1','GW'],color:'#f472b6',proto:'ICMP',detail:{src:'192.168.10.10',dst:'192.168.10.1',port:'-',payload:'ICMP Echo Request (ping)',proto:'ICMP',color:'#f472b6'}}]},
+ {id:2,label:'Lab3 : SNAT',sub:'MASQUERADE ISP',color:'#fde68a',
+  cmds:[{c:'ip netns exec GATEWAY iptables -t nat -A POSTROUTING \\\n  -s 192.168.40.0/24 -o veth-gw-isp -j MASQUERADE',o:'[✓] MASQUERADE WEB/SFTP 192.168.40.0/24',t:'ok'},{c:'ip netns exec ISP ip route add 192.168.40.0/24 via 209.165.200.226',o:'[✓] Route retour ISP configurée',t:'ok'}],
+  exp:'SNAT étendu pour le réseau WEB/SFTP (192.168.40.0/24). Le trafic SFTP sortant est masqué derrière l\'IP publique de la Gateway.',tags:[{l:'MASQUERADE',c:'#fbbf24'},{l:'POSTROUTING',c:'#f472b6'},{l:'192.168.40.0',c:'#34d399'}],tl:null,rt:'rt4',
+  pkts:[{hops:['PC1','GW','ISP'],color:'#fbbf24',proto:'NAT',detail:{src:'192.168.10.10→209.x.x.x',dst:'209.165.200.225',port:'-',payload:'SNAT appliqué (MASQUERADE)',proto:'ICMP',color:'#fbbf24'}}]},
+ {id:3,label:'Lab4 : DNS',sub:'Zone lab.test',color:'#fde68a',
+  cmds:[{c:'bash ~/network-admin/lab4/enable_dns.sh',o:'[✓] BIND9 démarré\n[✓] zone lab.test chargée\n[✓] web IN A 192.168.40.2',t:'ok'},{c:'ip netns exec PC1 dig web.lab.test @192.168.30.2 +short',o:'192.168.40.2',t:'ok'}],
+  exp:'Lab4 DNS BIND9 requis pour Lab6. L\'enregistrement A web.lab.test → 192.168.40.2 permet à PC1 de se connecter en SFTP par nom de domaine.',tags:[{l:'BIND9',c:'#fbbf24'},{l:'web.lab.test',c:'#60a5fa'},{l:'UDP:53',c:'#818cf8'}],tl:null,rt:'rt2',
+  pkts:[{hops:['PC1','GW','DNS'],color:'#fbbf24',proto:'DNS',detail:{src:'192.168.10.10',dst:'192.168.30.2',port:'53/UDP',payload:'Query: web.lab.test A?',proto:'DNS',color:'#fbbf24'}}]},
+ {id:4,label:'Lab5 : HTTPS',sub:'Apache + SSL',color:'#c4b5fd',
+  cmds:[{c:'bash ~/network-admin/lab5/enable_webserver.sh\nbash ~/network-admin/lab5/enable_https.sh',o:'[✓] Namespace WEB créé (192.168.40.2)\n[✓] Apache HTTP+HTTPS actif\n[✓] Certificat web.lab.test.crt',t:'ok'},{c:'ip netns exec PC1 curl -sk https://web.lab.test',o:'<h1>Web Server is running (HTTPS)</h1>',t:'ok'}],
+  exp:'Lab5 HTTPS requis : le namespace WEB (192.168.40.2) doit exister avec Apache actif. Le Lab6 réutilise ce namespace pour ajouter le service SFTP/SSH.',tags:[{l:'Lab5 HTTPS',c:'#818cf8'},{l:'Apache',c:'#34d399'},{l:'port 443',c:'#c4b5fd'}],tl:'tl-https',rt:'rt3',pkts:[]},
+ {id:5,label:'Installation OpenSSH',sub:'SFTP works on SSH',color:'#fed7aa',
+  cmds:[{c:'ip netns exec WEB apt update -qq\nip netns exec WEB apt install -y openssh-server',o:'[✓] openssh-server installé dans WEB',t:'ok'},{c:'ip netns exec WEB mkdir -p /run/sshd',o:'[✓] /run/sshd créé',t:'ok'}],
+  exp:'OpenSSH est installé dans le namespace WEB. SFTP (SSH File Transfer Protocol) fonctionne AU-DESSUS de SSH sur le port 22. Le namespace WEB héberge maintenant Apache + SSH.',tags:[{l:'OpenSSH',c:'#ea580c'},{l:'port 22',c:'#f472b6'},{l:'WEB ns',c:'#34d399'}],tl:'tl-ssh',rt:'rt3',pkts:[]},
+ {id:6,label:'Utilisateur SFTP',sub:'sftpuser + chroot',color:'#bbf7d0',
+  cmds:[{c:'SFTP_USER="sftpuser"\nSFTP_PASS="Lab1234"\n\n# Créer utilisateur sans shell\nip netns exec WEB adduser --gecos "" --disabled-password $SFTP_USER',o:'Adding user sftpuser...\n[✓] sftpuser créé (no shell)',t:'ok'},{c:'echo "sftpuser:Lab1234" | ip netns exec WEB chpasswd',o:'[✓] Mot de passe Lab1234 défini',t:'ok'},{c:'ip netns exec WEB mkdir -p /home/sftpuser/files\nip netns exec WEB chown root:root /home/sftpuser\nip netns exec WEB chmod 755 /home/sftpuser\nip netns exec WEB chown sftpuser:sftpuser /home/sftpuser/files\nip netns exec WEB chmod 700 /home/sftpuser/files',o:'[✓] ChrootDirectory configuré : /home/sftpuser\n[✓] Upload dir : /home/sftpuser/files (700)',t:'ok'}],
+  exp:'Création d\'un utilisateur SFTP dédié avec Chroot : l\'utilisateur ne peut accéder qu\'à /home/sftpuser. La sécurité chroot empêche tout accès au reste du système.',tags:[{l:'adduser --disabled-password',c:'#16a34a'},{l:'chroot',c:'#f472b6'},{l:'chmod 700',c:'#fbbf24'}],tl:'tl-user',rt:null,pkts:[]},
+ {id:7,label:'Config SSH SFTP-Only',sub:'sshd_config + démarrage',color:'#a5f3fc',
+  cmds:[{c:"ip netns exec WEB bash -c 'cat >> /etc/ssh/sshd_config <<EOF\nMatch User sftpuser\n  ChrootDirectory /home/sftpuser\n  ForceCommand internal-sftp\n  AllowTcpForwarding no\n  X11Forwarding no\nEOF'",o:'[✓] sshd_config mis à jour (SFTP-only)',t:'ok'},{c:'ip netns exec WEB pkill sshd || true\nip netns exec WEB /usr/sbin/sshd',o:'[✓] sshd démarré dans namespace WEB',t:'ok'},{c:'ip netns exec WEB ss -tulnp | grep :22',o:'tcp LISTEN 0 128 *:22 users:(("sshd",pid=5432,fd=3))',t:'ok'}],
+  exp:'Configuration SFTP-Only : ForceCommand internal-sftp empêche tout accès shell. ChrootDirectory confine l\'utilisateur. Le serveur SSH est démarré manuellement (systemctl ne fonctionne pas dans les namespaces).',tags:[{l:'ForceCommand internal-sftp',c:'#0891b2'},{l:'ChrootDirectory',c:'#f472b6'},{l:'port 22',c:'#ea580c'}],tl:'tl-chroot',rt:'rt3',pkts:[]},
+ {id:8,label:'Test transfert SFTP',sub:'Upload + Download fichier',color:'#6ee7b7',
+  cmds:[{c:"ip netns exec PC1 bash -c \"echo 'Hello from PC1 via SFTP' > /tmp/myfile.txt\"",o:'[✓] Fichier de test créé',t:'ok'},{c:'# Connexion SFTP depuis PC1\n# sftp sftpuser@web.lab.test\n# Mot de passe : Lab1234\nip netns exec PC1 sftp sftpuser@192.168.40.2',o:"sftpuser@192.168.40.2's password: Lab1234\nConnected to 192.168.40.2.\nsftp> cd files\nsftp> put /tmp/myfile.txt\nUploading myfile.txt to /files/myfile.txt\nmyfile.txt                    100%   23    12.5KB/s\nsftp> ls\nmyfile.txt\nsftp> get myfile.txt\nFetching /files/myfile.txt to myfile.txt\nsftp> exit\n[✓] Upload + Download réussis",t:'big'}],
+  exp:'Transfert SFTP complet : connexion SSH chiffrée sur port 22, authentification mot de passe, upload puis download de fichier. Tout le trafic est chiffré (SSH/SFTP). Le chroot confine l\'utilisateur.',tags:[{l:'sftp sftpuser@',c:'#34d399'},{l:'put/get',c:'#60a5fa'},{l:'chiffré SSH',c:'#818cf8'}],tl:'tl-sftp',rt:'rt3',
+  pkts:[
+   {hops:['PC1','GW','WEB'],color:'#fed7aa',proto:'SSH',detail:{src:'192.168.10.10',dst:'192.168.40.2',port:'22/TCP',payload:'SSH TCP SYN\nHandshake init vers sshd',proto:'SSH',color:'#fed7aa'}},
+   {hops:['PC1','GW','WEB'],color:'#a5f3fc',proto:'SSH-AUTH',delay:2000,detail:{src:'192.168.10.10',dst:'192.168.40.2',port:'22/TCP',payload:'SSH Auth: sftpuser / Lab1234\nChiffré avec AES-256-CTR',proto:'AUTH',color:'#a5f3fc'}},
+   {hops:['PC1','GW','WEB'],color:'#6ee7b7',proto:'SFTP-PUT',delay:3500,detail:{src:'192.168.10.10',dst:'192.168.40.2',port:'22/TCP',payload:'SFTP SSH2_FXP_OPEN + SSH2_FXP_WRITE\nmyfile.txt → /home/sftpuser/files/\n[Données chiffrées]',proto:'SFTP',color:'#6ee7b7'}},
+   {hops:['WEB','GW','PC1'],color:'#6ee7b7',proto:'SFTP-200',delay:5000,detail:{src:'192.168.40.2',dst:'192.168.10.10',port:'22/TCP',payload:'SFTP SSH2_FXP_STATUS: OK\nmyfile.txt: 23 bytes transférés\n[Données chiffrées SSH]',proto:'SFTP',color:'#6ee7b7'}}]},
+ {id:9,label:'tcpdump + Validation',sub:'Tests finaux',color:'#6ee7b7',
+  cmds:[{c:'ip netns exec WEB ss -tulnp | grep :22',o:'tcp LISTEN *:22 sshd (pid=5432)',t:'ok'},{c:'ip netns exec PC1 dig web.lab.test @192.168.30.2 +short',o:'192.168.40.2',t:'ok'},{c:'# Capture tcpdump (port 22)\nip netns exec GATEWAY tcpdump -i veth-gw-web port 22 -c 10 -nn',o:'tcpdump: listening on veth-gw-web\n192.168.10.10.52341 > 192.168.40.2.22: Flags [S]\n192.168.40.2.22 > 192.168.10.10.52341: Flags [S.]\n192.168.10.10.52341 > 192.168.40.2.22: Flags [.] (SSH encrypted)\n[Tout le trafic est chiffré SSH]',t:'ok'},{c:'ip netns exec PC1 sftp sftpuser@web.lab.test',o:"Connected to web.lab.test\n[✓] Résolution DNS + connexion SFTP par hostname\n[✓] Lab 6 terminé avec succès !",t:'big'}],
+  exp:'✅ VALIDATION Lab6 : SFTP accessible par IP et par DNS. tcpdump confirme que tout le trafic est chiffré SSH (pas de données en clair). Chroot empêche tout accès hors de /home/sftpuser.',tags:[{l:'✓ SSH:22',c:'#ea580c'},{l:'✓ SFTP',c:'#34d399'},{l:'✓ Chiffré',c:'#818cf8'},{l:'✓ DNS',c:'#fbbf24'},{l:'✓ Chroot',c:'#f472b6'}],tl:'tl-test',rt:null,
+  pkts:[{hops:['PC1','GW','DNS'],color:'#fbbf24',proto:'DNS',detail:{src:'192.168.10.10',dst:'192.168.30.2',port:'53/UDP',payload:'dig web.lab.test → 192.168.40.2',proto:'DNS',color:'#fbbf24'}},{hops:['PC1','GW','WEB'],color:'#6ee7b7',proto:'SFTP',delay:2000,detail:{src:'192.168.10.10',dst:'192.168.40.2',port:'22/TCP',payload:'sftp sftpuser@web.lab.test\n→ Connexion SSH chiffrée OK',proto:'SFTP',color:'#6ee7b7'}}]}
+];
+
+function buildList(){
+  const ul=document.getElementById('stepsList');ul.innerHTML='';
+  STEPS.forEach((s,i)=>{const d=document.createElement('div');d.className='sb-item';d.id='si-'+i;d.innerHTML=`<div class="snum" id="sn-${i}">${i}</div><div><div class="sl">${s.label}</div><div class="ss">${s.sub}</div></div>`;d.onclick=()=>runStep(i);ul.appendChild(d);});
+}
+function stepState(i,st){const el=document.getElementById('si-'+i);if(!el)return;const sn=document.getElementById('sn-'+i);el.classList.remove('active','done');if(st==='active')el.classList.add('active');if(st==='done'){el.classList.add('done');if(sn)sn.textContent='✓';}}
+function setTL(id,st){if(!id)return;const el=document.getElementById(id);if(!el)return;el.classList.remove('active','done');el.classList.add(st);}
+function hlRoute(id){document.querySelectorAll('.rt-row').forEach(r=>r.classList.remove('hl'));if(id){const r=document.getElementById(id);if(r)r.classList.add('hl');}}
+function setAn(step){
+  document.getElementById('anBody').textContent=step.exp;
+  const tags=document.getElementById('anTags');tags.innerHTML='';
+  step.tags.forEach(t=>{const s=document.createElement('span');s.className='atag';s.style.cssText=`background:${t.c}30;color:${t.c};border:1px solid ${t.c}60`;s.textContent=t.l;tags.appendChild(s);});
+}
+function runStep(i){
+  if(running)return;running=true;stopped=false;curStep=i;
+  const step=STEPS[i];stepState(i,'active');
+  if(step.tl)setTL(step.tl,'active');if(step.rt)hlRoute(step.rt);setAn(step);
+  revealStep(i,true);
+  tAdd(`<span class="ts-t">━━━ ${step.label.toUpperCase()} ━━━</span>`);tAdd('');
+  runCmds(step.cmds,0,()=>{
+    const svg=document.getElementById('topoSvg');
+    step.pkts.forEach(p=>{const delay=p.delay||0;setTimeout(()=>{if(!stopped)animHops(svg,p.hops,p.color,p.proto,p.detail||null,null);},delay);});
+    const maxD=Math.max(...step.pkts.map(p=>(p.delay||0)+1800),1400);
+    setTimeout(()=>{stepState(i,'done');if(step.tl)setTL(step.tl,'done');running=false;},maxD);
+  });
+}
+function nextStep(){const n=curStep+1;if(n<STEPS.length)runStep(n);}
+function runAll(){resetAll();let i=0;function go(){if(i>=STEPS.length)return;runStep(i);const d=STEPS[i].cmds.reduce((s,c)=>s+c.c.length*getCmdDelay()+700,0)+2200;setTimeout(()=>{i++;go();},d);}go();}
+
+function showTests(){
+  if(running)return;running=true;stopped=false;
+  const svg=document.getElementById('topoSvg');
+  tAdd(`<span class="ts-t">━━━ TESTS & VALIDATION LAB 6 ━━━</span>`);tAdd('');
+  const tests=[
+    {n:'Test 1: Port 22',c:'ip netns exec WEB ss -tulnp | grep :22',o:'tcp LISTEN *:22 sshd (pid=5432)',pkt:{hops:['PC1','GW','WEB'],color:'#fed7aa',proto:'SSH',detail:{src:'192.168.10.10',dst:'192.168.40.2',port:'22/TCP',payload:'TCP SYN vers sshd',proto:'SSH',color:'#fed7aa'}}},
+    {n:'Test 2: DNS web.lab.test',c:'ip netns exec PC1 dig web.lab.test @192.168.30.2 +short',o:'192.168.40.2',pkt:{hops:['PC1','GW','DNS'],color:'#fbbf24',proto:'DNS',detail:{src:'192.168.10.10',dst:'192.168.30.2',port:'53/UDP',payload:'Query: web.lab.test',proto:'DNS',color:'#fbbf24'}}},
+    {n:'Test 3: SFTP connexion',c:'ip netns exec PC1 sftp sftpuser@192.168.40.2',o:"Connected to 192.168.40.2\nsftp> ls files/\n[✓] SFTP opérationnel",pkt:{hops:['PC1','GW','WEB'],color:'#6ee7b7',proto:'SFTP',detail:{src:'192.168.10.10',dst:'192.168.40.2',port:'22/TCP',payload:'SFTP auth + ls files/',proto:'SFTP',color:'#6ee7b7'}}},
+    {n:'Test 4: SFTP par DNS',c:'ip netns exec PC1 sftp sftpuser@web.lab.test',o:"Connected to web.lab.test\n[✓] DNS + SFTP fonctionnels",pkt:null},
+  ];
+  let delay=0;tests.forEach(t=>{setTimeout(()=>{tAdd(`<span class="td"># ${t.n}</span>`);typeCmd(t.c,()=>{setTimeout(()=>{const cl=t.o.includes('✓')&&t.o.includes('OK')||t.o.includes('Connect')?'tb':'tok';t.o.split('\n').forEach(l=>tAdd(`<span class="${cl}">${l}</span>`));tAdd('');if(t.pkt&&!stopped)animHops(svg,t.pkt.hops,t.pkt.color,t.pkt.proto,t.pkt.detail||null);},200);});},delay);delay+=t.c.length*getCmdDelay()+1400;});
+  setTimeout(()=>{setTL('tl-test','done');running=false;},delay+1000);
+}
+const ERRORS=[
+  {ttl:'sshd non démarré',dsc:'Port 22 non ouvert dans WEB.\nip netns exec WEB ss -tlnp | grep :22\n→ (aucun résultat)',cmd:'ip netns exec PC1 sftp sftpuser@192.168.40.2',o:'ssh: connect to host 192.168.40.2 port 22: Connection refused'},
+  {ttl:'Chroot mal configuré',dsc:'Le répertoire home n\'est pas owned root:root.\nErreur sshd_config: bad ownership',cmd:'ip netns exec WEB /usr/sbin/sshd',o:'fatal: bad ownership or modes for chroot\ndirectory "/home/sftpuser"'},
+  {ttl:'Utilisateur inexistant',dsc:'sftpuser n\'a pas été créé dans le namespace WEB.',cmd:'ip netns exec PC1 sftp sftpuser@192.168.40.2',o:"sftpuser@192.168.40.2's password:\nPermission denied, please try again."},
+  {ttl:'DNS non résolu',dsc:'web.lab.test ne se résout pas. BIND9 non démarré?',cmd:'ip netns exec PC1 sftp sftpuser@web.lab.test',o:'ssh: Could not resolve hostname web.lab.test:\nName or service not known'},
+];
+let errIdx=0;
+function cycleError(){const e=ERRORS[errIdx++%ERRORS.length];document.getElementById('errTtl').textContent=e.ttl;document.getElementById('errDsc').textContent=e.dsc;document.getElementById('errOv').classList.add('show');tAdd(`<span class="ts-t">━━━ ERROR: ${e.ttl} ━━━</span>`);typeCmd(e.cmd,()=>{setTimeout(()=>{e.o.split('\n').forEach(l=>tAdd(`<span class="ter">${l}</span>`));tAdd('');},200);});}
+function hideErr(){document.getElementById('errOv').classList.remove('show');}
+function resetAll(){
+  curStep=-1;running=false;stopped=false;wsN=1;pktPinned=false;
+  Object.keys(VIS).forEach(k=>VIS[k]=false);Object.keys(LVIS).forEach(k=>LVIS[k]=false);
+  document.getElementById('termOut').innerHTML='<div class="td"># Reset — Prêt pour Lab 6</div><br>';
+  document.getElementById('anBody').textContent='Sélectionnez une étape.';document.getElementById('anTags').innerHTML='';
+  document.querySelectorAll('.sb-item').forEach((el,i)=>{el.classList.remove('active','done');const sn=document.getElementById('sn-'+i);if(sn)sn.textContent=i;});
+  document.querySelectorAll('.tls').forEach(el=>el.classList.remove('active','done'));
+  document.querySelectorAll('.rt-row').forEach(el=>el.classList.remove('hl'));
+  document.getElementById('pktTip').classList.remove('show','pinned');
+  buildSVG(false);
+}
+function setMode(m){MODE.v=m;document.getElementById('mPed').className='mbtn '+(m==='ped'?'on':'off');document.getElementById('mReal').className='mbtn '+(m==='real'?'on':'off');buildSVG(false);}
+
+// ── PAGE 2: FLUX SFTP ──
+const FLUX_SEQ=[
+  {step:'1. DNS Query',src:'PC1',dst:'DNS',hops:['PC1','GW','DNS'],color:'#fde68a',proto:'DNS',port:'53/UDP',payload:'Query: web.lab.test A?\nID: 0x1234, Flags: Standard query',analysis:'PC1 demande l\'IP de web.lab.test. Le serveur DNS BIND9 (192.168.30.2) répond avec 192.168.40.2.'},
+  {step:'2. DNS Response',src:'DNS',dst:'PC1',hops:['DNS','GW','PC1'],color:'#fde68a',proto:'DNS',port:'53/UDP',payload:'Response: web.lab.test A 192.168.40.2\nTTL: 604800',analysis:'DNS retourne l\'IP du serveur SFTP. PC1 connaît maintenant l\'adresse pour la connexion SSH.'},
+  {step:'3. TCP SYN → port 22',src:'PC1',dst:'WEB',hops:['PC1','GW','WEB'],color:'#fed7aa',proto:'SSH',port:'22/TCP',payload:'TCP SYN\nSrc: 192.168.10.10:54321\nDst: 192.168.40.2:22',analysis:'PC1 initie le TCP handshake vers le port 22 du serveur SSH. La Gateway route vers 192.168.40.0/24.'},
+  {step:'4. TCP SYN-ACK',src:'WEB',dst:'PC1',hops:['WEB','GW','PC1'],color:'#fed7aa',proto:'SSH',port:'22/TCP',payload:'TCP SYN-ACK\nSsh-2.0-OpenSSH_9.2\nServeur SSH prêt',analysis:'sshd accepte la connexion. Le banner SSH est échangé pour négocier la version du protocole.'},
+  {step:'5. SSH KEX Init',src:'PC1',dst:'WEB',hops:['PC1','GW','WEB'],color:'#fed7aa',proto:'SSH',port:'22/TCP',payload:'SSH2_MSG_KEXINIT\nAlgorithmes proposés:\n- KEX: curve25519-sha256\n- Cipher: aes256-ctr\n- MAC: hmac-sha2-256',analysis:'Négociation des algorithmes cryptographiques. Le client et le serveur s\'accordent sur les chiffrements à utiliser.'},
+  {step:'6. SSH Auth Request',src:'PC1',dst:'WEB',hops:['PC1','GW','WEB'],color:'#a5f3fc',proto:'AUTH',port:'22/TCP',payload:'SSH2_MSG_USERAUTH_REQUEST\nUsername: sftpuser\nMethod: password\n[Mot de passe chiffré]',analysis:'Authentification par mot de passe. Les credentials sont chiffrés dans le tunnel SSH. Aucune donnée en clair.'},
+  {step:'7. SSH Auth Success',src:'WEB',dst:'PC1',hops:['WEB','GW','PC1'],color:'#a5f3fc',proto:'AUTH',port:'22/TCP',payload:'SSH2_MSG_USERAUTH_SUCCESS\nChroot: /home/sftpuser\nForceCommand: internal-sftp',analysis:'sshd vérifie le mot de passe. L\'utilisateur est confiné dans /home/sftpuser (chroot). ForceCommand impose SFTP (pas de shell).'},
+  {step:'8. SFTP PUT (upload)',src:'PC1',dst:'WEB',hops:['PC1','GW','WEB'],color:'#6ee7b7',proto:'SFTP',port:'22/TCP',payload:'SSH2_FXP_OPEN (create)\nSSH2_FXP_WRITE (data)\nFichier: myfile.txt\n[Contenu chiffré AES-256]',analysis:'Transfert de fichier upload. Commande SFTP put → SSH2_FXP_WRITE. Données chiffrées. tcpdump ne voit que des paquets SSH opaques.'},
+  {step:'9. SFTP PUT ACK',src:'WEB',dst:'PC1',hops:['WEB','GW','PC1'],color:'#6ee7b7',proto:'SFTP',port:'22/TCP',payload:'SSH2_FXP_STATUS: SSH_FX_OK\nmyfile.txt → /home/sftpuser/files/\n23 bytes transférés',analysis:'Confirmation d\'upload. Le fichier est stocké dans /home/sftpuser/files/. La réponse SFTP est chiffrée dans le tunnel SSH.'},
+  {step:'10. SFTP GET (download)',src:'PC1',dst:'WEB',hops:['PC1','GW','WEB'],color:'#6ee7b7',proto:'SFTP',port:'22/TCP',payload:'SSH2_FXP_OPEN (read)\nSSH2_FXP_READ\nFichier: myfile.txt',analysis:'Téléchargement du fichier. Commande SFTP get → SSH2_FXP_READ. Tout reste chiffré dans le canal SSH.'},
+  {step:'11. SFTP GET DATA',src:'WEB',dst:'PC1',hops:['WEB','GW','PC1'],color:'#6ee7b7',proto:'SFTP',port:'22/TCP',payload:'SSH2_FXP_DATA\nHello from PC1 via SFTP\n[Données chiffrées]',analysis:'Contenu du fichier envoyé au client. Malgré le contenu texte, tcpdump ne peut voir que des données SSH chiffrées.'},
+  {step:'12. SFTP Close',src:'PC1',dst:'WEB',hops:['PC1','GW','WEB'],color:'#fed7aa',proto:'SSH',port:'22/TCP',payload:'SSH2_FXP_CLOSE\nSSH2_MSG_CHANNEL_CLOSE\nConnexion terminée proprement',analysis:'Fermeture propre de la session SFTP et SSH. Lab 6 validé : transfert sécurisé par SSH avec chroot.'},
+];
+let fluxHist2=[];
+
+function buildFluxSvg(){
+  const svg=document.getElementById('fluxSvg');if(!svg)return;
+  const r=svg.getBoundingClientRect();const W=r.width||640,H=r.height||300;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML='';
+  const sX=W/640,sY=H/300;
+  Object.entries(DEV).forEach(([k,d])=>{
+    const w=d.w*.85*sX,h=d.h*.8*sY,x=d.x*.84*sX,y=d.y*.75*sY+18*sY;
+    const g=document.createElementNS(NS,'g');g.id='fdev-'+k;
+    const r2=document.createElementNS(NS,'rect');r2.setAttribute('x',x);r2.setAttribute('y',y);r2.setAttribute('width',w);r2.setAttribute('height',h);r2.setAttribute('rx',8);r2.setAttribute('fill',d.fill);r2.setAttribute('stroke',d.color);r2.setAttribute('stroke-width','1.5');g.appendChild(r2);
+    const ic=document.createElementNS(NS,'text');ic.setAttribute('x',x+w/2);ic.setAttribute('y',y+h*.4);ic.setAttribute('text-anchor','middle');ic.setAttribute('font-size',String(11*sY));ic.setAttribute('dominant-baseline','middle');ic.textContent=d.icon;g.appendChild(ic);
+    const lb=document.createElementNS(NS,'text');lb.setAttribute('x',x+w/2);lb.setAttribute('y',y+h*.67);lb.setAttribute('text-anchor','middle');lb.setAttribute('font-size',String(8*sY));lb.setAttribute('font-weight','700');lb.setAttribute('font-family','DM Sans,sans-serif');lb.setAttribute('fill',d.color);lb.setAttribute('dominant-baseline','middle');lb.textContent=d.label;g.appendChild(lb);
+    const ip=document.createElementNS(NS,'text');ip.setAttribute('x',x+w/2);ip.setAttribute('y',y+h*.87);ip.setAttribute('text-anchor','middle');ip.setAttribute('font-size',String(6*sY));ip.setAttribute('font-family','JetBrains Mono,monospace');ip.setAttribute('fill','rgba(75,82,128,.7)');ip.setAttribute('dominant-baseline','middle');ip.textContent=d.ip.split('\n')[0];g.appendChild(ip);
+    svg.appendChild(g);
+  });
+  LINKS.forEach(lnk=>{
+    const[x1,y1]=fluxDevCx(lnk.a,svg),[x2,y2]=fluxDevCx(lnk.b,svg);
+    const line=document.createElementNS(NS,'line');line.setAttribute('x1',x1);line.setAttribute('y1',y1);line.setAttribute('x2',x2);line.setAttribute('y2',y2);line.setAttribute('stroke','rgba(59,130,246,.2)');line.setAttribute('stroke-width','1.5');line.setAttribute('stroke-dasharray','4 4');line.id='fline-'+lnk.id;svg.insertBefore(line,svg.firstChild);
+  });
+}
+function fluxDevCx(k,svg){const d=DEV[k];const r=svg.getBoundingClientRect();const W=r.width||640,H=r.height||300;const sX=W/640,sY=H/300;return[(d.x*.84+d.w*.85/2)*sX,(d.y*.75+d.h*.8/2)*sY+18*sY];}
+function animFluxPkt(svg,hops,color,proto,pktData,onDone){
+  if(fluxStopped){if(onDone)onDone();return;}
+  let i=0;
+  function go(){
+    if(fluxStopped){if(onDone)onDone();return;}if(i>=hops.length-1){if(onDone)onDone();return;}
+    const[x1,y1]=fluxDevCx(hops[i],svg),[x2,y2]=fluxDevCx(hops[i+1],svg);
+    const lid=findLink(hops[i],hops[i+1]);if(lid){const line=document.getElementById('fline-'+lid);if(line){line.setAttribute('stroke',color);line.setAttribute('stroke-opacity','.9');line.setAttribute('stroke-dasharray','none');setTimeout(()=>{if(line){line.setAttribute('stroke','rgba(59,130,246,.2)');line.setAttribute('stroke-dasharray','4 4');}},1400);}}
+    const pkt=document.createElementNS(NS,'circle');pkt.setAttribute('r','6');pkt.setAttribute('fill',color);pkt.setAttribute('opacity','.9');pkt.style.cursor='pointer';pkt.addEventListener('click',()=>showFluxDetail(pktData));
+    const ptxt=document.createElementNS(NS,'text');ptxt.setAttribute('font-size','7');ptxt.setAttribute('fill',color);ptxt.setAttribute('font-family','JetBrains Mono,monospace');ptxt.setAttribute('font-weight','700');
+    svg.appendChild(pkt);svg.appendChild(ptxt);
+    const steps=32,dx=(x2-x1)/steps,dy=(y2-y1)/steps;let s=0;pkt.setAttribute('cx',x1);pkt.setAttribute('cy',y1);
+    const fd=getFrameDelay();
+    function tick(){if(fluxStopped){try{svg.removeChild(pkt);svg.removeChild(ptxt);}catch(e){}if(onDone)onDone();return;}
+      s++;const cx=x1+dx*s,cy=y1+dy*s;pkt.setAttribute('cx',cx);pkt.setAttribute('cy',cy);ptxt.setAttribute('x',cx+7);ptxt.setAttribute('y',cy-4);ptxt.textContent=proto;
+      if(s>=steps){try{svg.removeChild(pkt);svg.removeChild(ptxt);}catch(e){}i++;setTimeout(go,100);}else setTimeout(tick,fd);}
+    tick();
+  }
+  go();
+}
+let wsFluxN=1;
+function addWsRow(d,idx){
+  const c=document.getElementById('wsRows');if(!c)return;
+  const div=document.createElement('div');div.className='ws-r';div.id='wsr-'+idx;
+  div.innerHTML=`<span class="ws-n">${wsFluxN++}</span><span class="ws-src">${d.src}</span><span class="ws-arr">→</span><span class="ws-dst">${d.dst||d.hops.slice(-1)[0]}</span><span class="wp ${d.proto}">${d.proto}</span><span class="ws-port">:${d.port||'-'}</span><span class="ws-info">${d.step}</span>`;
+  div.onclick=()=>showFluxDetail(d);c.appendChild(div);c.scrollTop=c.scrollHeight;
+}
+function showFluxDetail(d){
+  frTab(1);const c=document.getElementById('frc1');if(!c)return;
+  c.innerHTML=`<div class="pkt-card">
+    <div class="pkt-card-hdr"><span class="pkt-card-proto wp ${d.proto}" style="font-size:10px;padding:3px 10px">${d.proto}</span><span class="pkt-card-step">${d.step}</span></div>
+    <div class="pkt-card-body">
+      <div class="pcf"><div class="pcf-k">SRC IP</div><div class="pcf-v">${d.src}</div></div>
+      <div class="pcf"><div class="pcf-k">DST IP</div><div class="pcf-v">${d.dst||d.hops.slice(-1)[0]}</div></div>
+      <div class="pcf"><div class="pcf-k">Port</div><div class="pcf-v">${d.port||'-'}</div></div>
+      <div class="pcf"><div class="pcf-k">Chemin</div><div class="pcf-v">${d.hops.join('→')}</div></div>
+    </div>
+    <div class="pkt-payload"><div class="pkt-payload-t">Payload / Contenu</div><div class="pkt-payload-b">${d.payload}</div></div>
+    <div class="pkt-path">${d.hops.map(h=>`<span class="path-n">${h}</span>`).join('<span style="color:var(--txt3)"> → </span>')}</div>
+    <div class="pkt-analysis">${d.analysis}</div>
+  </div>`;
+}
+function updateHist(){
+  const c=document.getElementById('histCont');if(!c)return;c.innerHTML='';
+  fluxHist2.forEach((d,i)=>{
+    const div=document.createElement('div');div.className='hist-item';
+    div.innerHTML=`<div class="hist-dot" style="background:${d.color}"></div><div class="hist-body"><div class="hist-step">${d.step}</div><div class="hist-desc">${d.src} → ${d.dst||d.hops.slice(-1)[0]}</div><div class="hist-cmd">${d.proto} :${d.port||'-'}</div></div>`;
+    div.onclick=()=>showFluxDetail(d);c.appendChild(div);
+  });
+}
+function runFlux(){
+  if(fluxRunning)return;fluxRunning=true;fluxStopped=false;
+  buildFluxSvg();wsFluxN=1;fluxHist2=[];document.getElementById('wsRows').innerHTML='';
+  document.getElementById('histCont').innerHTML='<div class="empty-state"><div class="empty-ico">⏳</div><div class="empty-t">Simulation en cours...</div></div>';
+  const svg=document.getElementById('fluxSvg');if(!svg)return;
+  const subset=[0,1,2,3,5,6,7,8,11];let idx=0;
+  function next(){if(fluxStopped){fluxRunning=false;return;}if(idx>=subset.length){fluxRunning=false;return;}
+    const fi=subset[idx];const d={...FLUX_SEQ[fi],dst:FLUX_SEQ[fi].hops.slice(-1)[0],_idx:idx};
+    fluxHist2.push(d);updateHist();addWsRow(d,idx);
+    animFluxPkt(svg,d.hops,d.color,d.proto,d,()=>{idx++;setTimeout(next,fluxStopped?0:380);});}
+  next();
+}
+function runFullFlux(){
+  if(fluxRunning)return;fluxRunning=true;fluxStopped=false;
+  buildFluxSvg();wsFluxN=1;fluxHist2=[];document.getElementById('wsRows').innerHTML='';
+  document.getElementById('histCont').innerHTML='<div class="empty-state"><div class="empty-ico">⏳</div><div class="empty-t">Flux complet SFTP...</div></div>';
+  const svg=document.getElementById('fluxSvg');if(!svg)return;
+  let idx=0;
+  function next(){if(fluxStopped){fluxRunning=false;return;}if(idx>=FLUX_SEQ.length){fluxRunning=false;return;}
+    const d={...FLUX_SEQ[idx],dst:FLUX_SEQ[idx].hops.slice(-1)[0],_idx:idx};
+    fluxHist2.push(d);updateHist();addWsRow(d,idx);
+    animFluxPkt(svg,d.hops,d.color,d.proto,d,()=>{idx++;setTimeout(next,fluxStopped?0:320);});}
+  next();
+}
+function resetFlux(){fluxStopped=true;fluxRunning=false;wsFluxN=1;fluxHist2=[];document.getElementById('wsRows').innerHTML='';document.getElementById('frc1').innerHTML='<div class="empty-state"><div class="empty-ico">🔒</div><div class="empty-t">Aucun paquet SFTP</div><div class="empty-s">Lancez la simulation SFTP</div></div>';document.getElementById('histCont').innerHTML='<div class="empty-state"><div class="empty-ico">📋</div><div class="empty-t">Lancez la simulation</div></div>';buildFluxSvg();}
+function frTab(n){document.getElementById('frt1').classList.toggle('active',n===1);document.getElementById('frt2').classList.toggle('active',n===2);document.getElementById('frc1').style.display=n===1?'block':'none';document.getElementById('frc2').style.display=n===2?'block':'none';}
+
+// ── PAGE 3: SLIDES ──
+const SLIDES=[
+ {title:'Topologie Lab 6 — SFTP',sub:'Construit sur Lab0+Lab3+Lab4+Lab5',num:'Slide 1 / 8',
+  html:`<div class="slide-body">
+   <div class="info-card"><div class="ic-title"><span class="ic-ico">📋</span>Contexte</div><div class="ic-body">Lab 6 déploie un serveur SFTP dans le namespace WEB (192.168.40.2). Il s'appuie sur Lab0 (namespaces), Lab3 (SNAT), Lab4 (DNS), et Lab5 (Apache HTTPS). Le service SFTP fonctionne via OpenSSH sur le port 22.</div></div>
+   <div class="s3col">
+    <div class="dev-card" style="border-color:#60a5fa;background:#eff6ff"><div class="dc-name" style="color:#2563eb">💻 PC1/PC2</div><div class="dc-ip">10.10 / 20.10</div><div class="dc-tags"><span class="dc-tag" style="background:#dbeafe;color:#1e40af">Clients SFTP</span></div></div>
+    <div class="dev-card" style="border-color:#818cf8;background:#eef2ff"><div class="dc-name" style="color:#4338ca">⚡ GATEWAY</div><div class="dc-ip">Multi-interface</div><div class="dc-tags"><span class="dc-tag" style="background:#e0e7ff;color:#3730a3">Routage</span><span class="dc-tag" style="background:#e0e7ff;color:#3730a3">SNAT</span></div></div>
+    <div class="dev-card" style="border-color:#34d399;background:#ecfdf5"><div class="dc-name" style="color:#059669">🔒 WEB+SFTP</div><div class="dc-ip">192.168.40.2</div><div class="dc-tags"><span class="dc-tag" style="background:#d1fae5;color:#065f46">Apache</span><span class="dc-tag" style="background:#d1fae5;color:#065f46">sshd:22</span><span class="dc-tag" style="background:#d1fae5;color:#065f46">SFTP</span></div></div>
+   </div>
+   <div class="info-card"><div class="ic-title"><span class="ic-ico">🔐</span>Stack de sécurité SFTP</div><div class="ic-body" style="font-family:'JetBrains Mono',monospace;font-size:10px;line-height:1.8">
+Layer 7 Application : SFTP (SSH File Transfer Protocol)<br>Layer 5 Session    : SSH v2 (chiffrement AES-256-CTR)<br>Layer 4 Transport  : TCP port 22<br>Layer 3 Réseau     : IP 192.168.40.2 (routé par GATEWAY)<br>Layer 2 Liaison    : veth-gw-web / veth-web (namespace)
+   </div></div>
+  </div>`},
+ {title:'FTP vs SFTP — Sécurité',sub:'Pourquoi SFTP et non FTP',num:'Slide 2 / 8',
+  html:`<div class="slide-body">
+   <div class="s2col">
+    <div class="info-card" style="border-left:3px solid #f87171"><div class="ic-title" style="color:#dc2626">❌ FTP (non sécurisé)</div><div class="ic-body">
+     <div class="flow-steps">
+      <div class="flow-step"><div class="flow-step-num" style="background:#fee2e2;color:#dc2626">!</div><div class="flow-step-body"><div class="flow-step-title">Credentials en clair</div><div class="flow-step-desc">Username et password transmis en texte clair (plaintext). tcpdump peut les intercepter.</div></div></div>
+      <div class="flow-step"><div class="flow-step-num" style="background:#fee2e2;color:#dc2626">!</div><div class="flow-step-body"><div class="flow-step-title">Données non chiffrées</div><div class="flow-step-desc">Le contenu des fichiers transférés est visible sur le réseau. Port 21 (contrôle) + 20 (data).</div></div></div>
+     </div>
+    </div></div>
+    <div class="info-card" style="border-left:3px solid #059669"><div class="ic-title" style="color:#059669">✅ SFTP (sécurisé)</div><div class="ic-body">
+     <div class="flow-steps">
+      <div class="flow-step"><div class="flow-step-num" style="background:#d1fae5;color:#059669">✓</div><div class="flow-step-body"><div class="flow-step-title">Tunnel SSH chiffré</div><div class="flow-step-desc">SFTP fonctionne AU-DESSUS de SSH. Tout est chiffré : auth, commandes, données.</div></div></div>
+      <div class="flow-step"><div class="flow-step-num" style="background:#d1fae5;color:#059669">✓</div><div class="flow-step-body"><div class="flow-step-title">Port unique : 22</div><div class="flow-step-desc">Un seul port TCP:22. Pas de mode passif/actif complexe. Plus simple à configurer avec NAT.</div></div></div>
+     </div>
+    </div></div>
+   </div>
+   <div class="info-card"><div class="ic-title"><span class="ic-ico">🔬</span>tcpdump : FTP vs SFTP</div>
+   <div class="cmd-block"><span class="cmt"># FTP — données visibles en clair !</span>
+USER admin
+PASS secret123
+RETR secret.pdf
+<span class="err">→ Credentials et données lisibles par tcpdump</span>
+
+<span class="cmt"># SFTP — tout chiffré SSH</span>
+192.168.10.10 > 192.168.40.2: Flags [P.], length 52
+<span class="out">[SSH Encrypted Packet — contenu illisible]
+→ tcpdump ne voit que des données SSH opaques</span></div></div>
+  </div>`},
+ {title:'Part 1 — Vérification réseau',sub:'Prérequis Lab0+Lab3+Lab4+Lab5',num:'Slide 3 / 8',
+  html:`<div class="slide-body">
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#eff6ff;color:#2563eb">1</div><div class="sc-title">Tests Lab0+Lab3 : connectivité</div></div><div class="sc-body">
+    <div class="cmd-block">sudo ip netns exec PC1 ping -c 3 192.168.10.1
+sudo ip netns exec PC2 ping -c 3 192.168.20.1
+sudo ip netns exec GATEWAY ping -c 3 209.165.200.225</div></div></div>
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#fffbeb;color:#d97706">2</div><div class="sc-title">Tests Lab4 : DNS</div></div><div class="sc-body">
+    <div class="cmd-block">sudo ip netns exec DNS ss -ulnp | grep :53
+sudo ip netns exec PC1 dig web.lab.test @192.168.30.2 +short
+<span class="out">192.168.40.2</span></div></div></div>
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#ecfdf5;color:#059669">3</div><div class="sc-title">Tests Lab5 : HTTPS</div></div><div class="sc-body">
+    <div class="cmd-block">sudo ip netns exec WEB curl -k https://127.0.0.1
+sudo ip netns exec PC1 curl -k https://web.lab.test
+<span class="out">&lt;h1&gt;Web Server is running (HTTPS)&lt;/h1&gt;</span></div>
+    <div class="analysis-box"><div class="albl">Pré-condition Lab6</div>Si ces tests échouent, relancer les scripts Lab0/Lab3/Lab4/Lab5 avant de continuer Lab6.</div>
+   </div></div>
+  </div>`},
+ {title:'Part 2 — Installation SFTP',sub:'OpenSSH + utilisateur dédié',num:'Slide 4 / 8',
+  html:`<div class="slide-body">
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#fff7ed;color:#ea580c">1</div><div class="sc-title">Variables</div></div><div class="sc-body">
+    <div class="cmd-block">SFTP_USER="sftpuser"
+SFTP_PASS="Lab1234"
+WEB_NS="WEB"
+SFTP_HOME="/home/$SFTP_USER"
+SFTP_DIR="$SFTP_HOME/files"</div></div></div>
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#fff7ed;color:#ea580c">2</div><div class="sc-title">Installer OpenSSH</div></div><div class="sc-body">
+    <div class="cmd-block"><span class="cmt"># SFTP fonctionne sur SSH — installer le serveur dans WEB</span>
+sudo ip netns exec $WEB_NS apt update -qq
+sudo ip netns exec $WEB_NS apt install -y openssh-server</div></div></div>
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#ecfdf5;color:#059669">3</div><div class="sc-title">Créer l'utilisateur SFTP</div></div><div class="sc-body">
+    <div class="cmd-block"><span class="cmt"># Créer utilisateur sans accès shell</span>
+sudo ip netns exec $WEB_NS adduser --gecos "" --disabled-password $SFTP_USER
+<span class="cmt"># Définir le mot de passe</span>
+echo "$SFTP_USER:$SFTP_PASS" | sudo ip netns exec $WEB_NS chpasswd</div></div></div>
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#fdf2f8;color:#db2777">4</div><div class="sc-title">Configurer Chroot</div></div><div class="sc-body">
+    <div class="cmd-block"><span class="cmt"># Chroot : /home/sftpuser doit appartenir à root</span>
+sudo ip netns exec $WEB_NS chown root:root $SFTP_HOME
+sudo ip netns exec $WEB_NS chmod 755 $SFTP_HOME
+<span class="cmt"># Répertoire upload : accessible par sftpuser seulement</span>
+sudo ip netns exec $WEB_NS chown $SFTP_USER:$SFTP_USER $SFTP_DIR
+sudo ip netns exec $WEB_NS chmod 700 $SFTP_DIR</div>
+    <div class="analysis-box"><div class="albl">Pourquoi chown root:root ?</div>sshd exige que le ChrootDirectory appartienne à root et ne soit pas accessible en écriture par d'autres. C'est une mesure de sécurité critique.</div>
+   </div></div>
+  </div>`},
+ {title:'Configuration SSH SFTP-Only',sub:'sshd_config + démarrage dans namespace',num:'Slide 5 / 8',
+  html:`<div class="slide-body">
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#eff6ff;color:#2563eb">5</div><div class="sc-title">Configuration sshd pour SFTP-only</div></div><div class="sc-body">
+    <div class="cmd-block">sudo ip netns exec $WEB_NS bash -c 'cat >> /etc/ssh/sshd_config &lt;&lt;EOF
+Match User sftpuser
+    ChrootDirectory /home/sftpuser
+    ForceCommand internal-sftp
+    AllowTcpForwarding no
+    X11Forwarding no
+EOF'</div>
+    <table class="ssl-table" style="margin-top:8px">
+     <tr><th>Directive</th><th>Effet</th></tr>
+     <tr><td>ChrootDirectory /home/sftpuser</td><td>Confine l'utilisateur dans son home</td></tr>
+     <tr><td>ForceCommand internal-sftp</td><td>Force SFTP — aucun accès shell</td></tr>
+     <tr><td>AllowTcpForwarding no</td><td>Désactive port forwarding SSH</td></tr>
+     <tr><td>X11Forwarding no</td><td>Désactive GUI forwarding</td></tr>
+    </table>
+   </div></div>
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#eff6ff;color:#2563eb">6</div><div class="sc-title">Démarrer SSH dans le namespace</div></div><div class="sc-body">
+    <div class="cmd-block"><span class="cmt"># systemctl ne fonctionne pas dans les namespaces → démarrage manuel</span>
+sudo ip netns exec $WEB_NS mkdir -p /run/sshd
+sudo ip netns exec $WEB_NS pkill sshd || true
+sudo ip netns exec $WEB_NS /usr/sbin/sshd</div>
+   </div></div>
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#ecfdf5;color:#059669">7</div><div class="sc-title">Vérifier que SFTP est actif</div></div><div class="sc-body">
+    <div class="cmd-block">sudo ip netns exec $WEB_NS ss -tulnp | grep :22
+<span class="out">tcp LISTEN 0 128 *:22 users:(("sshd",pid=5432,fd=3))</span></div>
+   </div></div>
+  </div>`},
+ {title:'Connexion et transfert SFTP',sub:'Instructions de connexion + commandes',num:'Slide 6 / 8',
+  html:`<div class="slide-body">
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#ecfdf5;color:#059669">8</div><div class="sc-title">Connexion depuis PC1 ou PC2</div></div><div class="sc-body">
+    <div class="cmd-block"><span class="cmt"># Connexion par IP — Mot de passe : Lab1234</span>
+sftp sftpuser@192.168.40.2
+
+<span class="cmt"># Connexion par DNS (recommandé)</span>
+sftp sftpuser@web.lab.test
+
+<span class="cmt"># Inside SFTP : transfert de fichiers</span>
+sftp> cd files
+sftp> put myfile.txt         <span class="cmt"># Upload</span>
+sftp> ls                     <span class="cmt"># Liste fichiers</span>
+sftp> get myfile.txt         <span class="cmt"># Download</span>
+sftp> exit</div></div></div>
+   <div class="info-card"><div class="ic-title"><span class="ic-ico">🔒</span>Structure Chroot</div><div class="ic-body" style="font-family:'JetBrains Mono',monospace;font-size:10px;line-height:1.8">
+/home/sftpuser/          ← ChrootDirectory (root:root, 755)<br>└── files/               ← Répertoire transfert (sftpuser:sftpuser, 700)<br>    ├── myfile.txt       ← Fichier uploadé depuis PC1<br>    └── ...
+   </div></div>
+   <div class="analysis-box"><div class="albl">Note sécurité</div>L'utilisateur sftpuser ne peut PAS exécuter de commandes shell (ForceCommand internal-sftp). Il ne peut accéder qu'au répertoire /home/sftpuser/files grâce au chroot.</div>
+  </div>`},
+ {title:'Analyse du trafic — tcpdump',sub:'Vérification du chiffrement SFTP',num:'Slide 7 / 8',
+  html:`<div class="slide-body">
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#eff6ff;color:#2563eb">9</div><div class="sc-title">Capture tcpdump (depuis GATEWAY)</div></div><div class="sc-body">
+    <div class="cmd-block"><span class="cmt"># Capturer le trafic SFTP sur l'interface veth-gw-web</span>
+sudo ip netns exec GATEWAY tcpdump -i veth-gw-web port 22 -w sftp_capture.pcap
+
+<span class="cmt"># Depuis PC1 : créer et transférer un fichier</span>
+sudo ip netns exec PC1 bash -c "echo 'Hello from PC1 via SFTP' > myfile.txt"
+sudo ip netns exec PC1 sftp sftpuser@192.168.40.2
+sftp> put myfile.txt
+sftp> get myfile.txt
+sftp> exit
+
+<span class="cmt"># Analyser la capture</span>
+tcpdump -r sftp_capture.pcap -nn
+<span class="out">192.168.10.10.52341 > 192.168.40.2.22: Flags [S]
+192.168.40.2.22 > 192.168.10.10.52341: Flags [S.]
+192.168.10.10.52341 > 192.168.40.2.22: Flags [P.] length 52 [SSH encrypted]
+192.168.40.2.22 > 192.168.10.10.52341: Flags [P.] length 68 [SSH encrypted]
+→ Contenu des fichiers : ILLISIBLE (SSH chiffré)</span></div>
+    <div class="analysis-box"><div class="albl">Conclusion sécurité</div>Même avec tcpdump actif sur la Gateway, le contenu des fichiers transférés reste illisible. Seuls les métadonnées TCP/IP (IPs, ports) sont visibles. C'est la garantie de sécurité de SFTP/SSH.</div>
+   </div></div>
+  </div>`},
+ {title:'Tests de validation Lab 6',sub:'enable_sftp.sh + cleanup_sftp.sh',num:'Slide 8 / 8',
+  html:`<div class="slide-body">
+   <div class="test-row">
+    <div class="test-cmd-box"><div class="test-cmd-hdr">Test — Port 22</div><div class="test-cmd-body" style="font-family:'JetBrains Mono',monospace">sudo ip netns exec WEB ss -tulnp | grep :22</div></div>
+    <div class="test-cmd-box"><div class="test-cmd-hdr">Output attendu</div><div class="test-cmd-body"><span class="test-out">tcp LISTEN *:22 sshd (pid=5432)</span><br><span class="test-ok">✓ PASS</span></div></div>
+   </div>
+   <div class="test-row">
+    <div class="test-cmd-box"><div class="test-cmd-hdr">Test — SFTP connexion</div><div class="test-cmd-body" style="font-family:'JetBrains Mono',monospace">sudo ip netns exec PC1 sftp sftpuser@192.168.40.2</div></div>
+    <div class="test-cmd-box"><div class="test-cmd-hdr">Output attendu</div><div class="test-cmd-body"><span class="test-out">Connected to 192.168.40.2</span><br><span class="test-ok">✓ PASS</span></div></div>
+   </div>
+   <div class="test-row">
+    <div class="test-cmd-box"><div class="test-cmd-hdr">Test — SFTP par DNS</div><div class="test-cmd-body" style="font-family:'JetBrains Mono',monospace">sudo ip netns exec PC1 sftp sftpuser@web.lab.test</div></div>
+    <div class="test-cmd-box"><div class="test-cmd-hdr">Output attendu</div><div class="test-cmd-body"><span class="test-out">Connected to web.lab.test</span><br><span class="test-ok">✓ PASS — DNS OK</span></div></div>
+   </div>
+   <div class="info-card" style="margin-top:4px"><div class="ic-title"><span class="ic-ico">📜</span>Scripts attendus (Step 10 + 11)</div>
+   <div class="cmd-block"><span class="cmt"># enable_sftp.sh — déploiement automatique SFTP</span>
+<span class="out">✓ Suppose Lab0+Lab3+Lab4+Lab5 en place
+✓ Installe OpenSSH dans WEB namespace
+✓ Crée sftpuser avec chroot
+✓ Configure sshd_config (SFTP-only)
+✓ Démarre sshd dans WEB namespace</span>
+
+<span class="cmt"># cleanup_sftp.sh — nettoyage SFTP seulement</span>
+<span class="out">✓ Arrête sshd dans WEB namespace
+✓ Supprime sftpuser et /home/sftpuser
+✓ Nettoie sshd_config (section Match User)
+✓ Ne touche PAS Lab0/Lab3/Lab4/Lab5</span></div></div>
+  </div>`},
+];
+let slidesBuilt=false;
+function buildSlides(){
+  if(slidesBuilt)return;slidesBuilt=true;
+  const wrap=document.getElementById('slidesWrap');const dots=document.getElementById('slideDots');
+  dots.innerHTML='';
+  SLIDES.forEach((s,i)=>{
+    const slide=document.createElement('div');slide.className='slide'+(i===0?' active':'');slide.id='sl-'+i;
+    slide.innerHTML=`<div class="slide-num">${s.num}</div><div class="slide-title">${s.title}</div><div class="slide-sub">${s.sub}</div><div class="slide-sep"></div>${s.html}`;
+    wrap.appendChild(slide);
+    const dot=document.createElement('div');dot.className='sdot'+(i===0?' active':'');dot.onclick=()=>goSlide(i);dots.appendChild(dot);
+  });
+  updateSlideLabel();
+}
+function goSlide(n){document.querySelectorAll('.slide').forEach((s,i)=>s.classList.toggle('active',i===n));document.querySelectorAll('.sdot').forEach((d,i)=>d.classList.toggle('active',i===n));curSlide=n;updateSlideLabel();}
+function nextSlide(){if(curSlide<SLIDES.length-1)goSlide(curSlide+1);}
+function prevSlide(){if(curSlide>0)goSlide(curSlide-1);}
+function updateSlideLabel(){document.getElementById('slideLabel').textContent=SLIDES[curSlide]?.num||'';}
+
+window.addEventListener('resize',()=>{buildSVG(false);if(document.getElementById('p2').classList.contains('active'))buildFluxSvg();});
+buildList();buildSVG(false);
+</script>
+</body>
+</html>

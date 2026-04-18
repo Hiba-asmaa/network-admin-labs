@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab 5 — Web Server Demo</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=DM+Sans:wght@300;400;500;600;700&display=swap');
+:root{
+  --bg:#f5f3ff;--bg2:#ede9fe;--bg3:#ddd6fe;--panel:#fff;
+  --border:rgba(124,58,237,.15);--border2:rgba(124,58,237,.28);
+  --txt:#1e1040;--txt2:#4b3f8a;--txt3:#8b7ec0;
+  --violet:#818cf8;--violet2:#4338ca;--purple:#c4b5fd;--purple2:#7c3aed;
+  --blue:#93c5fd;--blue2:#2563eb;--teal:#6ee7b7;--teal2:#059669;
+  --pink:#f9a8d4;--pink2:#db2777;--amber:#fde68a;--amber2:#d97706;
+  --red:#fca5a5;--red2:#dc2626;--cyan:#a5f3fc;--cyan2:#0891b2;
+  --green:#bbf7d0;--green2:#16a34a;--orange:#fed7aa;--orange2:#ea580c;
+  --shadow:0 2px 12px rgba(124,58,237,.1);--shadow2:0 4px 24px rgba(124,58,237,.18);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font-family:'DM Sans',sans-serif}
+
+nav{position:fixed;top:0;left:0;right:0;height:52px;background:var(--panel);
+  border-bottom:1px solid var(--border);display:flex;align-items:center;
+  justify-content:space-between;padding:0 20px;z-index:100;box-shadow:var(--shadow)}
+.nav-logo{font-size:14px;font-weight:700;color:var(--purple2);display:flex;align-items:center;gap:8px}
+.nav-badge{background:linear-gradient(135deg,var(--purple2),var(--violet2));color:#fff;
+  font-size:9px;font-weight:700;padding:2px 8px;border-radius:10px;font-family:'JetBrains Mono',monospace}
+.nav-tabs{display:flex;gap:4px}
+.ntab{padding:6px 14px;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;border:none;
+  transition:all .2s;font-family:'DM Sans',sans-serif;background:transparent;color:var(--txt2)}
+.ntab:hover{background:var(--bg2)}
+.ntab.active{background:var(--purple2);color:#fff}
+.nav-right{display:flex;align-items:center;gap:10px}
+.speed-wrap{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--txt3)}
+.speed-wrap input{width:80px;accent-color:var(--purple2)}
+.stop-btn{padding:5px 12px;border-radius:7px;border:1px solid var(--red2);background:var(--red);
+  color:var(--red2);font-size:10px;font-weight:700;cursor:pointer;font-family:'JetBrains Mono',monospace}
+.stop-btn:hover{background:#fecaca}
+.mode-toggle{display:flex;background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:3px;gap:2px}
+.mbtn{padding:3px 12px;border-radius:12px;font-size:10px;font-weight:600;cursor:pointer;border:none;transition:all .2s;font-family:'JetBrains Mono',monospace}
+.mbtn.on{background:var(--purple2);color:#fff}
+.mbtn.off{background:transparent;color:var(--txt2)}
+.mbtn.off:hover{background:var(--bg3)}
+
+.page{position:fixed;inset:52px 0 0;overflow:hidden;display:none}
+.page.active{display:flex}
+
+/* PAGE 1 */
+#p1{flex-direction:column}
+.topo-hdr{padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.topo-title{font-size:14px;font-weight:700;color:var(--txt)}
+.topo-sub{font-size:10px;color:var(--txt3);margin-top:1px}
+.topo-btns{display:flex;gap:6px}
+.btn{padding:6px 14px;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;border:none;transition:all .2s;font-family:'DM Sans',sans-serif}
+.btn-p{background:linear-gradient(135deg,var(--purple2),var(--violet2));color:#fff;box-shadow:0 2px 8px rgba(124,58,237,.25)}
+.btn-p:hover{opacity:.9;transform:translateY(-1px)}
+.btn-s{background:var(--bg2);border:1px solid var(--border2);color:var(--purple2)}
+.btn-s:hover{background:var(--bg3)}
+.topo-main{flex:1;display:grid;grid-template-columns:185px 1fr;overflow:hidden}
+.sidebar{background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.sb-ttl{padding:9px 12px 7px;font-size:9px;font-weight:700;letter-spacing:1.5px;color:var(--txt3);
+  text-transform:uppercase;border-bottom:1px solid var(--border);flex-shrink:0}
+.sb-list{flex:1;overflow-y:auto}
+.sb-item{padding:7px 10px;display:flex;align-items:flex-start;gap:7px;cursor:pointer;
+  border-bottom:1px solid rgba(124,58,237,.06);transition:all .15s}
+.sb-item:hover{background:var(--bg2)}
+.sb-item.active{background:rgba(124,58,237,.08);border-left:2px solid var(--purple2)}
+.sb-item.done .snum{background:var(--teal);color:var(--teal2);border-color:var(--teal)}
+.sb-item.active .snum{background:var(--purple);color:var(--purple2);border-color:var(--purple)}
+.snum{min-width:18px;height:18px;border-radius:50%;background:var(--bg3);border:1px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;
+  color:var(--txt3);font-family:'JetBrains Mono',monospace;flex-shrink:0;margin-top:1px;transition:all .2s}
+.sl{font-size:10px;font-weight:600;color:var(--txt2);line-height:1.3}
+.sb-item.active .sl{color:var(--txt)}
+.ss{font-size:8px;color:var(--txt3);margin-top:1px}
+.sb-actions{padding:8px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:5px;flex-shrink:0}
+.abtn{width:100%;padding:7px 8px;border-radius:7px;font-size:10px;font-weight:600;cursor:pointer;
+  border:none;transition:all .2s;font-family:'DM Sans',sans-serif}
+.abtn.p{background:linear-gradient(135deg,var(--purple2),var(--violet2));color:#fff}
+.abtn.p:hover{opacity:.9}
+.abtn.s{background:var(--bg2);border:1px solid var(--border2);color:var(--purple2)}
+.abtn.s:hover{background:var(--bg3)}
+.abtn.d{background:var(--red);border:1px solid var(--red2);color:var(--red2)}
+.abtn.d:hover{background:#fecaca}
+.center{display:flex;flex-direction:column;overflow:hidden}
+.tl-bar{padding:6px 14px;background:var(--panel);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;flex-shrink:0}
+.tls{display:flex;align-items:center;font-size:9px;font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--txt3)}
+.tld{width:22px;height:22px;border-radius:50%;background:var(--bg3);border:1px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;font-size:7px;transition:all .3s;margin-right:4px}
+.tls.active .tld{background:var(--purple);border-color:var(--purple2);color:var(--purple2);box-shadow:0 0 8px rgba(124,58,237,.3)}
+.tls.done .tld{background:var(--teal);border-color:var(--teal2);color:var(--teal2)}
+.tls.active .tll{color:var(--purple2)}.tls.done .tll{color:var(--teal2)}
+.tll{margin-right:4px}
+.tl-line{flex:1;height:1px;background:var(--border);min-width:6px;margin:0 2px}
+.svg-wrap{flex:1;position:relative;overflow:hidden}
+#topoSvg{width:100%;height:100%}
+.pkt-tip{position:absolute;background:var(--panel);border:1.5px solid var(--purple2);
+  border-radius:10px;padding:10px 13px;font-family:'JetBrains Mono',monospace;font-size:10px;
+  color:var(--txt2);pointer-events:none;z-index:40;box-shadow:var(--shadow2);min-width:195px;display:none}
+.pkt-tip.show{display:block}
+.pkt-tip.pinned{pointer-events:all}
+.pt-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;
+  border-bottom:1px solid var(--border);padding-bottom:4px}
+.pt-proto{font-weight:700;font-size:11px}
+.pt-close{cursor:pointer;color:var(--txt3);font-size:13px}
+.pt-row{display:flex;justify-content:space-between;gap:8px;margin-bottom:2px}
+.pt-k{color:var(--txt3)}.pt-v{color:var(--txt);font-weight:600;font-size:9px;text-align:right;max-width:130px;white-space:pre-wrap}
+.bottom{flex-shrink:0;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--border);height:175px}
+.term-wrap{display:flex;flex-direction:column;overflow:hidden;border-right:1px solid var(--border);background:#0f1117}
+.term-bar{display:flex;align-items:center;gap:5px;padding:6px 10px;background:#1a1d27;flex-shrink:0;justify-content:space-between}
+.term-bar-l{display:flex;align-items:center;gap:5px}
+.tdot{width:9px;height:9px;border-radius:50%}
+.tbar-t{font-size:9px;color:#4b5280;margin-left:6px;font-family:'JetBrains Mono',monospace}
+.trb{font-size:9px;color:#4b5280;cursor:pointer;padding:1px 6px;border-radius:3px;border:1px solid #2a2d3e;background:transparent}
+.trb:hover{background:#2a2d3e;color:#a5b4fc}
+#termOut{flex:1;overflow-y:auto;padding:8px 10px;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:1.8}
+.tc{color:#c4b5fd;white-space:pre-wrap;word-break:break-all}
+.to{color:#93c5fd}.tok{color:#6ee7b7}.ter{color:#fca5a5}.tw{color:#fde68a}
+.td{color:#374151}.ts-t{color:#fde68a;font-weight:700}.tb{color:#6ee7b7;font-size:12px;font-weight:700}
+.tprompt{color:#6ee7b7}
+.analysis{background:var(--panel);display:flex;flex-direction:column;overflow:hidden}
+.an-top{padding:9px 13px;border-bottom:1px solid var(--border);flex-shrink:0}
+.an-title{font-size:9px;font-weight:700;letter-spacing:1px;color:var(--txt3);text-transform:uppercase;margin-bottom:4px}
+.an-body{font-size:11px;color:var(--txt2);line-height:1.5}
+.an-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.atag{font-size:8px;font-weight:700;padding:2px 7px;border-radius:8px;font-family:'JetBrains Mono',monospace}
+.rt-wrap{flex:1;overflow-y:auto;padding:7px 13px}
+.rt-title{font-size:9px;font-weight:700;letter-spacing:1px;color:var(--txt3);text-transform:uppercase;margin-bottom:5px}
+.rt-row{display:flex;gap:6px;font-size:9px;font-family:'JetBrains Mono',monospace;padding:2px 4px;border-radius:3px;transition:all .2s}
+.rt-row.hl{background:rgba(124,58,237,.1);border-left:2px solid var(--purple2)}
+.rtd{color:var(--blue2);min-width:110px}.rtg{color:var(--pink2);min-width:75px}.rti{color:var(--teal2)}
+.err-ov{display:none;position:absolute;inset:0;z-index:50;background:rgba(245,243,255,.88);
+  backdrop-filter:blur(4px);align-items:center;justify-content:center;flex-direction:column;gap:10px}
+.err-ov.show{display:flex}
+.err-box{background:var(--panel);border:1.5px solid var(--red2);border-radius:14px;
+  padding:22px 28px;text-align:center;max-width:300px;box-shadow:var(--shadow2)}
+.err-ico{font-size:30px;margin-bottom:6px}
+.err-ttl{font-size:14px;font-weight:700;color:var(--red2);margin-bottom:5px}
+.err-dsc{font-size:11px;color:var(--txt2);line-height:1.6}
+.err-cls{padding:7px 18px;border-radius:8px;background:var(--bg2);border:1px solid var(--border);
+  color:var(--txt2);font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif}
+.err-cls:hover{border-color:var(--red2);color:var(--red2)}
+
+/* PAGE 2 */
+#p2{flex-direction:column;background:var(--bg)}
+.flux-hdr{padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--border);
+  flex-shrink:0;display:flex;align-items:center;justify-content:space-between}
+.flux-main{flex:1;display:grid;grid-template-columns:1fr 370px;overflow:hidden}
+.flux-left{display:flex;flex-direction:column;overflow:hidden}
+.flux-svg{flex:1;position:relative;overflow:hidden;background:var(--bg)}
+#fluxSvg{width:100%;height:100%}
+.flux-ws{flex-shrink:0;height:140px;background:var(--panel);border-top:1px solid var(--border);display:flex;flex-direction:column}
+.ws-hdr{padding:5px 12px;font-size:9px;font-weight:700;letter-spacing:1px;color:var(--txt3);
+  text-transform:uppercase;border-bottom:1px solid var(--border);background:var(--bg2);display:flex;align-items:center;gap:6px;flex-shrink:0}
+#wsRows{flex:1;overflow-y:auto;padding:2px 0}
+.ws-r{display:flex;align-items:center;gap:7px;padding:2px 10px;font-size:9px;
+  font-family:'JetBrains Mono',monospace;border-bottom:1px solid rgba(124,58,237,.05);
+  cursor:pointer;transition:background .15s;animation:fadeIn .2s ease}
+.ws-r:hover{background:var(--bg2)}
+.ws-r.selected{background:rgba(124,58,237,.08);border-left:2px solid var(--purple2)}
+.ws-n{color:var(--txt3);min-width:20px}.ws-src{color:var(--blue2)}.ws-arr{color:var(--txt3)}
+.ws-dst{color:var(--pink2)}.ws-port{color:var(--txt3);min-width:28px}
+.ws-info{color:var(--txt2);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wp{padding:1px 5px;border-radius:3px;font-size:8px;font-weight:700;min-width:36px;text-align:center}
+.wp.DNS{background:var(--amber);color:var(--amber2)}
+.wp.TCP{background:var(--blue);color:var(--blue2)}
+.wp.TLS{background:var(--purple);color:var(--purple2)}
+.wp.HTTPS{background:var(--teal);color:var(--teal2)}
+.wp.ICMP{background:var(--pink);color:var(--pink2)}
+.wp.HTTP{background:var(--cyan);color:var(--cyan2)}
+.wp.ARP{background:var(--green);color:var(--green2)}
+.wp.DNAT{background:var(--orange);color:var(--orange2)}
+.flux-right{border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;background:var(--panel)}
+.fr-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+.fr-tab{flex:1;padding:8px;font-size:10px;font-weight:600;cursor:pointer;text-align:center;
+  color:var(--txt3);border-bottom:2px solid transparent;transition:all .2s}
+.fr-tab.active{color:var(--purple2);border-bottom-color:var(--purple2)}
+.fr-content{flex:1;overflow-y:auto;padding:12px}
+.pkt-card{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:12px;margin-bottom:10px}
+.pkt-card-hdr{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.pkt-card-proto{padding:3px 10px;border-radius:6px;font-weight:700;font-size:10px}
+.pkt-card-step{font-size:9px;color:var(--txt3);flex:1;font-family:'JetBrains Mono',monospace}
+.pkt-card-body{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.pcf{display:flex;flex-direction:column;gap:1px}
+.pcf-k{font-size:8px;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px}
+.pcf-v{font-size:10px;color:var(--txt);font-weight:600;font-family:'JetBrains Mono',monospace}
+.pkt-payload{margin-top:8px;background:rgba(124,58,237,.05);border-radius:5px;padding:6px 8px}
+.pkt-payload-t{font-size:8px;color:var(--txt3);text-transform:uppercase;margin-bottom:3px}
+.pkt-payload-b{font-size:9px;color:var(--txt2);white-space:pre-wrap;line-height:1.6;font-family:'JetBrains Mono',monospace}
+.pkt-path{margin-top:8px;display:flex;align-items:center;gap:4px;font-size:9px;color:var(--txt3);font-family:'JetBrains Mono',monospace}
+.path-n{padding:2px 6px;background:var(--bg3);border-radius:4px;color:var(--txt);font-weight:600}
+.pkt-analysis{margin-top:8px;padding:6px 8px;background:rgba(16,185,129,.08);
+  border-left:2px solid var(--teal2);border-radius:0 5px 5px 0;font-size:9px;color:var(--txt2);line-height:1.6}
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100%;color:var(--txt3);text-align:center;gap:8px}
+.empty-ico{font-size:30px}.empty-t{font-size:12px;font-weight:600}.empty-s{font-size:10px}
+.hist-item{display:flex;gap:10px;margin-bottom:10px;cursor:pointer}
+.hist-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;margin-top:3px}
+.hist-body{flex:1}
+.hist-step{font-size:9px;color:var(--txt3);font-family:'JetBrains Mono',monospace}
+.hist-desc{font-size:10px;color:var(--txt2);margin-top:1px}
+.hist-cmd{font-size:9px;color:var(--purple2);font-family:'JetBrains Mono',monospace;
+  background:rgba(124,58,237,.08);padding:2px 6px;border-radius:4px;margin-top:3px;display:inline-block}
+
+/* PAGE 3 */
+#p3{flex-direction:column;background:var(--bg)}
+.slides-nav{padding:10px 22px;background:var(--panel);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.slide-dots{display:flex;gap:6px}
+.sdot{width:8px;height:8px;border-radius:50%;background:var(--bg3);cursor:pointer;
+  border:1px solid var(--border2);transition:all .2s}
+.sdot.active{background:var(--purple2);border-color:var(--purple2)}
+.slides-wrap{flex:1;overflow:hidden;position:relative}
+.slide{position:absolute;inset:0;padding:20px 28px;overflow-y:auto;display:none;animation:sIn .3s ease}
+.slide.active{display:block}
+@keyframes sIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}
+.slide-num{font-size:9px;font-weight:700;letter-spacing:1.5px;color:var(--txt3);text-transform:uppercase;font-family:'JetBrains Mono',monospace;margin-bottom:5px}
+.slide-title{font-size:18px;font-weight:700;color:var(--txt);margin-bottom:3px}
+.slide-sub{font-size:11px;color:var(--txt3);margin-bottom:14px}
+.slide-sep{height:2px;background:linear-gradient(90deg,var(--purple2),transparent);margin-bottom:14px}
+.slide-body{display:flex;flex-direction:column;gap:12px}
+.s2col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.s3col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.info-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.ic-title{font-size:11px;font-weight:700;color:var(--txt);margin-bottom:7px;display:flex;align-items:center;gap:6px}
+.ic-ico{font-size:15px}
+.ic-body{font-size:11px;color:var(--txt2);line-height:1.55}
+.dev-card{background:var(--panel);border-radius:10px;padding:12px 14px;border:1.5px solid}
+.dc-name{font-size:12px;font-weight:700;margin-bottom:3px}
+.dc-ip{font-family:'JetBrains Mono',monospace;font-size:9px;margin-bottom:7px;color:var(--txt2)}
+.dc-tags{display:flex;flex-wrap:wrap;gap:4px}
+.dc-tag{font-size:8px;font-weight:600;padding:2px 7px;border-radius:6px;font-family:'JetBrains Mono',monospace}
+.step-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:8px}
+.sc-hdr{padding:9px 13px;display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--border)}
+.sc-num{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:9px;font-weight:700;font-family:'JetBrains Mono',monospace;flex-shrink:0}
+.sc-title{font-size:11px;font-weight:700;color:var(--txt)}
+.sc-body{padding:10px 13px}
+.cmd-block{background:#0f1117;border-radius:7px;padding:9px 11px;
+  font-family:'JetBrains Mono',monospace;font-size:10px;color:#c4b5fd;
+  line-height:1.7;white-space:pre-wrap;word-break:break-all;margin-bottom:7px}
+.cmd-block .cmt{color:#374151}.cmd-block .out{color:#6ee7b7}.cmd-block .err{color:#fca5a5}
+.analysis-box{background:rgba(16,185,129,.08);border-left:2px solid var(--teal2);
+  border-radius:0 7px 7px 0;padding:7px 11px;font-size:10px;color:var(--txt2);line-height:1.6}
+.analysis-box .albl{font-size:8px;font-weight:700;color:var(--teal2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+.test-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.test-cmd-box{background:var(--panel);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.test-cmd-hdr{padding:5px 10px;background:var(--bg2);font-size:8px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px}
+.test-cmd-body{padding:7px 10px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--txt2)}
+.test-out{color:var(--teal2)}
+.test-ok{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;
+  font-size:8px;font-weight:700;background:var(--teal);color:var(--teal2);border:1px solid rgba(16,185,129,.3);margin-top:4px}
+.flow-steps{display:flex;flex-direction:column;gap:8px}
+.flow-step{display:flex;gap:10px;align-items:flex-start}
+.flow-step-num{width:20px;height:20px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.flow-step-body{flex:1}
+.flow-step-title{font-size:11px;font-weight:700;color:var(--txt);margin-bottom:2px}
+.flow-step-desc{font-size:10px;color:var(--txt2);line-height:1.5}
+.ssl-table{width:100%;border-collapse:collapse;font-size:10px;font-family:'JetBrains Mono',monospace}
+.ssl-table th{background:var(--bg2);padding:5px 9px;text-align:left;font-size:8px;color:var(--txt3);font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.ssl-table td{padding:4px 9px;border-bottom:1px solid var(--border);color:var(--txt2)}
+.ssl-table tr:hover td{background:var(--bg2)}
+.snav-btns{display:flex;gap:8px}
+.snb{padding:6px 16px;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;border:none;font-family:'DM Sans',sans-serif;transition:all .2s}
+.snb.prev{background:var(--bg2);border:1px solid var(--border2);color:var(--txt2)}
+.snb.prev:hover{background:var(--bg3)}
+.snb.next{background:var(--purple2);color:#fff}
+.snb.next:hover{opacity:.9}
+
+@keyframes fadeIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--purple);border-radius:4px}
+</style>
+</head>
+<body>
+<nav>
+  <div class="nav-logo">
+    <div class="nav-badge">LAB 5</div>
+    Web Server — DNS · HTTP · HTTPS · NAT
+  </div>
+  <div class="nav-tabs">
+    <button class="ntab active" onclick="showPage(1)">🗺 Topologie</button>
+    <button class="ntab" onclick="showPage(2)">📦 Flux HTTPS</button>
+    <button class="ntab" onclick="showPage(3)">📋 Étapes Lab</button>
+  </div>
+  <div class="nav-right">
+    <div class="mode-toggle">
+      <button class="mbtn on" id="mPed" onclick="setMode('ped')">Pédagogique</button>
+      <button class="mbtn off" id="mReal" onclick="setMode('real')">Réel</button>
+    </div>
+    <div class="speed-wrap">
+      <span>Vitesse:</span>
+      <input type="range" id="spd" min="1" max="10" value="2" oninput="setSpeed(this.value)">
+      <span id="spdLbl">Lente</span>
+    </div>
+    <button class="stop-btn" id="stopBtn" onclick="doStop()">⏹ STOP</button>
+  </div>
+</nav>
+
+<!-- PAGE 1 -->
+<div class="page active" id="p1">
+  <div class="topo-hdr">
+    <div><div class="topo-title">Lab 5 — Deployment of an Internal DNS-Based Web Server</div>
+      <div class="topo-sub">Namespace WEB (192.168.40.2) — Apache HTTP + HTTPS + DNS lab.test</div></div>
+    <div class="topo-btns">
+      <button class="btn btn-s" onclick="runAll()">▶ Run All</button>
+      <button class="btn btn-p" onclick="nextStep()">Next →</button>
+    </div>
+  </div>
+  <div class="topo-main">
+    <div class="sidebar">
+      <div class="sb-ttl">Étapes Lab 5</div>
+      <div class="sb-list" id="stepsList"></div>
+      <div class="sb-actions">
+        <button class="abtn p" onclick="runAll()">▶ Run All</button>
+        <button class="abtn s" onclick="nextStep()">Next →</button>
+        <button class="abtn s" onclick="showTests()">⚡ Tests</button>
+        <button class="abtn d" onclick="cycleError()">⚠ Error</button>
+        <button class="abtn s" onclick="resetAll()">↺ Reset</button>
+      </div>
+    </div>
+    <div class="center">
+      <div class="tl-bar">
+        <div class="tls" id="tl-ns"><div class="tld">NS</div><span class="tll">Lab0+3</span></div>
+        <div class="tl-line"></div>
+        <div class="tls" id="tl-dns"><div class="tld">DNS</div><span class="tll">BIND9</span></div>
+        <div class="tl-line"></div>
+        <div class="tls" id="tl-web"><div class="tld">WEB</div><span class="tll">Namespace</span></div>
+        <div class="tl-line"></div>
+        <div class="tls" id="tl-http"><div class="tld">HTTP</div><span class="tll">Port 80</span></div>
+        <div class="tl-line"></div>
+        <div class="tls" id="tl-tls"><div class="tld">TLS</div><span class="tll">Certificat</span></div>
+        <div class="tl-line"></div>
+        <div class="tls" id="tl-https"><div class="tld">HTTPS</div><span class="tll">Port 443</span></div>
+        <div class="tl-line"></div>
+        <div class="tls" id="tl-dnat"><div class="tld">DNAT</div><span class="tll">Externe</span></div>
+      </div>
+      <div class="svg-wrap">
+        <svg id="topoSvg" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="pkt-tip" id="pktTip">
+          <div class="pt-hdr">
+            <span class="pt-proto" id="ptProto">-</span>
+            <span class="pt-close" onclick="closeTip()">✕</span>
+          </div>
+          <div class="pt-row"><span class="pt-k">SRC IP</span><span class="pt-v" id="ptSrc">-</span></div>
+          <div class="pt-row"><span class="pt-k">DST IP</span><span class="pt-v" id="ptDst">-</span></div>
+          <div class="pt-row"><span class="pt-k">Port</span><span class="pt-v" id="ptPort">-</span></div>
+          <div class="pt-row"><span class="pt-k">Payload</span><span class="pt-v" id="ptPay">-</span></div>
+        </div>
+        <div class="err-ov" id="errOv">
+          <div class="err-box"><div class="err-ico">⛔</div>
+            <div class="err-ttl" id="errTtl"></div>
+            <div class="err-dsc" id="errDsc"></div></div>
+          <button class="err-cls" onclick="hideErr()">Fermer</button>
+        </div>
+      </div>
+      <div class="bottom">
+        <div class="term-wrap">
+          <div class="term-bar">
+            <div class="term-bar-l">
+              <div class="tdot" style="background:#ff5f57"></div>
+              <div class="tdot" style="background:#febc2e"></div>
+              <div class="tdot" style="background:#28c840"></div>
+              <div class="tbar-t">root@ubuntu — Lab 5 Web Server</div>
+            </div>
+            <div style="display:flex;gap:4px">
+              <button class="trb" onclick="chgFont(-1)">A-</button>
+              <button class="trb" onclick="chgFont(1)">A+</button>
+              <button class="trb" onclick="toggleTerm()">⇕</button>
+            </div>
+          </div>
+          <div id="termOut"><div class="td"># Lab 5 — Web Server | Cliquez une étape</div><br></div>
+        </div>
+        <div class="analysis">
+          <div class="an-top">
+            <div class="an-title">Analyse technique</div>
+            <div class="an-body" id="anBody">Sélectionnez une étape pour l'analyse.</div>
+            <div class="an-tags" id="anTags"></div>
+          </div>
+          <div class="rt-wrap">
+            <div class="rt-title">Table de routage — GATEWAY</div>
+            <div class="rt-row" id="rt0"><span class="rtd">192.168.10.0/24</span><span class="rtg">veth-gw1</span><span class="rti">LAN1</span></div>
+            <div class="rt-row" id="rt1"><span class="rtd">192.168.20.0/24</span><span class="rtg">veth-gw2</span><span class="rti">LAN2</span></div>
+            <div class="rt-row" id="rt2"><span class="rtd">192.168.30.0/24</span><span class="rtg">veth-gw-dns</span><span class="rti">DNS</span></div>
+            <div class="rt-row" id="rt3"><span class="rtd">192.168.40.0/24</span><span class="rtg">veth-gw-web</span><span class="rti">WEB</span></div>
+            <div class="rt-row" id="rt4"><span class="rtd">0.0.0.0/0</span><span class="rtg">veth-gw-isp</span><span class="rti">WAN</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 2 -->
+<div class="page" id="p2">
+  <div class="flux-hdr">
+    <div><div class="topo-title">Flux HTTPS complet — PC1 → DNS → WEB (port 443)</div>
+      <div class="topo-sub">Résolution DNS → TCP Handshake → TLS → HTTPS Request → Response</div></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-s" onclick="runFlux()">▶ Flux HTTPS</button>
+      <button class="btn btn-p" onclick="runFullFlux()">▶ Flux complet</button>
+      <button class="btn btn-s" onclick="resetFlux()">↺ Reset</button>
+    </div>
+  </div>
+  <div class="flux-main">
+    <div class="flux-left">
+      <div class="flux-svg"><svg id="fluxSvg" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <div class="flux-ws">
+        <div class="ws-hdr">🔬 Capture — tcpdump simulé (DNS:53 + HTTPS:443)</div>
+        <div id="wsRows"></div>
+      </div>
+    </div>
+    <div class="flux-right">
+      <div class="fr-tabs">
+        <div class="fr-tab active" id="frt1" onclick="frTab(1)">Détail paquet</div>
+        <div class="fr-tab" id="frt2" onclick="frTab(2)">Historique</div>
+      </div>
+      <div class="fr-content" id="frc1">
+        <div class="empty-state"><div class="empty-ico">🌐</div>
+          <div class="empty-t">Aucun paquet HTTPS</div>
+          <div class="empty-s">Lancez la simulation</div></div>
+      </div>
+      <div class="fr-content" id="frc2" style="display:none">
+        <div id="histCont"><div class="empty-state"><div class="empty-ico">📋</div>
+          <div class="empty-t">Lancez la simulation</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 3 -->
+<div class="page" id="p3">
+  <div class="slides-nav">
+    <div style="display:flex;align-items:center;gap:12px">
+      <span style="font-size:12px;font-weight:700;color:var(--txt)" id="slideLabel">Slide 1 / 9</span>
+      <div class="slide-dots" id="slideDots"></div>
+    </div>
+    <div class="snav-btns">
+      <button class="snb prev" onclick="prevSlide()">← Précédent</button>
+      <button class="snb next" onclick="nextSlide()">Suivant →</button>
+    </div>
+  </div>
+  <div class="slides-wrap" id="slidesWrap"></div>
+</div>
+
+<script>
+const NS='http://www.w3.org/2000/svg';
+const MODE={v:'ped'};
+let curStep=-1,running=false,stopped=false,termSz=10,termExpanded=false;
+let animSpeed=2,pktPinned=false,fluxRunning=false,fluxStopped=false;
+let fluxHist=[],curSlide=0,wsFluxN=1,slidesBuilt=false;
+
+function getFrameDelay(){return Math.round(210-(animSpeed-1)*19);}
+function getCmdDelay(){return Math.round(22-(animSpeed-1)*1.8);}
+function setSpeed(v){animSpeed=parseInt(v);const l=['','Très lente','Lente','Normale','Rapide','Rapide','V.rapide','V.rapide','Ultra','Ultra','Max'];document.getElementById('spdLbl').textContent=l[animSpeed]||'';}
+function doStop(){stopped=true;fluxStopped=true;running=false;fluxRunning=false;document.getElementById('stopBtn').textContent='▶ Reprendre';document.getElementById('stopBtn').onclick=doResume;}
+function doResume(){stopped=false;fluxStopped=false;document.getElementById('stopBtn').textContent='⏹ STOP';document.getElementById('stopBtn').onclick=doStop;}
+function showPage(n){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.ntab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('p'+n).classList.add('active');
+  document.querySelectorAll('.ntab')[n-1].classList.add('active');
+  if(n===2)buildFluxSvg();if(n===3)buildSlides();
+}
+
+function tAdd(html){const o=document.getElementById('termOut');const d=document.createElement('div');d.innerHTML=html;o.appendChild(d);o.scrollTop=o.scrollHeight;}
+function typeCmd(text,done){
+  if(stopped){if(done)done();return;}
+  const o=document.getElementById('termOut');const d=document.createElement('div');d.style.whiteSpace='pre-wrap';o.appendChild(d);
+  let i=0;const delay=getCmdDelay();
+  function tick(){if(stopped){d.innerHTML=`<span class="tprompt">$ </span><span class="tc">${text}</span>`;if(done)done();return;}
+    d.innerHTML=`<span class="tprompt">$ </span><span class="tc">${text.slice(0,i+1)}</span>`;o.scrollTop=o.scrollHeight;i++;
+    if(i>=text.length){if(done)done();}else setTimeout(tick,delay);}
+  tick();
+}
+function runCmds(cmds,idx,done){
+  if(stopped||idx>=cmds.length){if(done)done();return;}
+  const c=cmds[idx];
+  typeCmd(c.c,()=>{setTimeout(()=>{if(!stopped){const cl=c.t==='big'?'tb':c.t==='ok'?'tok':c.t==='warn'?'tw':'ter';c.o.split('\n').forEach(l=>tAdd(`<span class="${cl}">${l}</span>`));tAdd('');}setTimeout(()=>runCmds(cmds,idx+1,done),stopped?0:200);},stopped?0:180);});
+}
+function chgFont(d){termSz=Math.max(8,Math.min(15,termSz+d));document.getElementById('termOut').style.fontSize=termSz+'px';}
+function toggleTerm(){const b=document.querySelector('.bottom'),tp=document.querySelector('.term-wrap');termExpanded=!termExpanded;const h=termExpanded?'340px':'175px';b.style.height=h;tp.style.height=h;if(termExpanded)document.getElementById('termOut').style.fontSize='11px';}
+
+const DEV={
+  GW: {x:310,y:175,w:100,h:58,label:'GATEWAY',ip:'10.1/20.1/30.1/40.1',color:'#818cf8',fill:'#eef2ff',icon:'⚡'},
+  PC1:{x:60, y:80, w:80,h:55,label:'PC1',    ip:'192.168.10.10',color:'#60a5fa',fill:'#eff6ff',icon:'💻'},
+  PC2:{x:60, y:260,w:80,h:55,label:'PC2',    ip:'192.168.20.10',color:'#60a5fa',fill:'#eff6ff',icon:'💻'},
+  DNS:{x:490,y:80, w:80,h:55,label:'DNS',    ip:'192.168.30.2', color:'#fbbf24',fill:'#fffbeb',icon:'📡'},
+  WEB:{x:490,y:260,w:80,h:55,label:'WEB',    ip:'192.168.40.2', color:'#34d399',fill:'#ecfdf5',icon:'🌐'},
+  ISP:{x:645,y:175,w:80,h:55,label:'ISP',   ip:'209.165.200.225',color:'#f87171',fill:'#fff1f2',icon:'☁️'},
+};
+const LINKS=[
+  {id:'lPC1GW',a:'PC1',b:'GW', lbl:'veth-pc1/gw1'},
+  {id:'lPC2GW',a:'PC2',b:'GW', lbl:'veth-pc2/gw2'},
+  {id:'lGWDNS',a:'GW', b:'DNS',lbl:'veth-gw-dns'},
+  {id:'lGWWEB',a:'GW', b:'WEB',lbl:'veth-gw-web'},
+  {id:'lGWISP',a:'GW', b:'ISP',lbl:'veth-gw-isp'},
+];
+const VIS={GW:false,PC1:false,PC2:false,DNS:false,WEB:false,ISP:false};
+const LVIS={};
+const STEP_REVEAL=[
+  {devs:[],links:[]},
+  {devs:['GW','PC1','PC2'],links:['lPC1GW','lPC2GW']},
+  {devs:['ISP'],links:['lGWISP']},
+  {devs:['DNS'],links:['lGWDNS']},
+  {devs:['WEB'],links:['lGWWEB']},
+  {devs:[],links:[]},{devs:[],links:[]},{devs:[],links:[]},{devs:[],links:[]},{devs:[],links:[]},{devs:[],links:[]},
+];
+
+function devCx(k,svg){const d=DEV[k];const r=svg.getBoundingClientRect();const W=r.width||760,H=r.height||360;return[(d.x+d.w/2)*(W/760),(d.y+d.h/2)*(H/400)];}
+function findLink(a,b){const m={'PC1-GW':'lPC1GW','GW-PC1':'lPC1GW','PC2-GW':'lPC2GW','GW-PC2':'lPC2GW','GW-DNS':'lGWDNS','DNS-GW':'lGWDNS','GW-WEB':'lGWWEB','WEB-GW':'lGWWEB','GW-ISP':'lGWISP','ISP-GW':'lGWISP'};return m[`${a}-${b}`];}
+
+function buildSVG(anim){
+  const svg=document.getElementById('topoSvg');
+  const r=svg.getBoundingClientRect();const W=r.width||760,H=r.height||360;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.querySelectorAll('.dev-g,.lnk-g,.lnk-lbl').forEach(e=>e.remove());
+  const sX=W/760,sY=H/400;
+  LINKS.forEach(lnk=>{
+    if(!LVIS[lnk.id])return;
+    const[x1,y1]=devCx(lnk.a,svg),[x2,y2]=devCx(lnk.b,svg);
+    const g=document.createElementNS(NS,'g');g.className='lnk-g';g.id='g-'+lnk.id;
+    const line=document.createElementNS(NS,'line');
+    line.setAttribute('x1',x1);line.setAttribute('y1',y1);line.setAttribute('x2',x2);line.setAttribute('y2',y2);
+    line.setAttribute('stroke','rgba(124,58,237,0.22)');line.setAttribute('stroke-width','2');line.setAttribute('stroke-dasharray','5 5');line.id='line-'+lnk.id;
+    g.appendChild(line);svg.appendChild(g);
+    if(MODE.v==='real'){const mid=[(x1+x2)/2,(y1+y2)/2];const t=document.createElementNS(NS,'text');t.className='lnk-lbl';t.setAttribute('x',mid[0]);t.setAttribute('y',mid[1]-6);t.setAttribute('text-anchor','middle');t.setAttribute('font-size','8');t.setAttribute('font-family','JetBrains Mono,monospace');t.setAttribute('fill','rgba(124,58,237,0.5)');t.textContent=lnk.lbl;svg.appendChild(t);}
+  });
+  Object.entries(DEV).forEach(([k,d])=>{
+    if(!VIS[k])return;
+    const w=d.w*sX,h=d.h*sY,x=d.x*sX,y=d.y*sY;
+    const g=document.createElementNS(NS,'g');g.className='dev-g';g.id='dev-'+k;
+    if(anim){g.style.opacity='0';g.style.transition='opacity .5s ease';setTimeout(()=>{g.style.opacity='1';},50);}
+    const sh=document.createElementNS(NS,'rect');sh.setAttribute('x',x+2);sh.setAttribute('y',y+3);sh.setAttribute('width',w);sh.setAttribute('height',h);sh.setAttribute('rx',10);sh.setAttribute('fill','rgba(124,58,237,.06)');g.appendChild(sh);
+    const r2=document.createElementNS(NS,'rect');r2.setAttribute('x',x);r2.setAttribute('y',y);r2.setAttribute('width',w);r2.setAttribute('height',h);r2.setAttribute('rx',10);r2.setAttribute('fill',d.fill);r2.setAttribute('stroke',d.color);r2.setAttribute('stroke-width','1.5');g.appendChild(r2);
+    const ic=document.createElementNS(NS,'text');ic.setAttribute('x',x+w/2);ic.setAttribute('y',y+h*.41);ic.setAttribute('text-anchor','middle');ic.setAttribute('font-size',String(13*sY));ic.setAttribute('dominant-baseline','middle');ic.textContent=d.icon;g.appendChild(ic);
+    const lb=document.createElementNS(NS,'text');lb.setAttribute('x',x+w/2);lb.setAttribute('y',y+h*.67);lb.setAttribute('text-anchor','middle');lb.setAttribute('font-size',String(8.5*sY));lb.setAttribute('font-weight','700');lb.setAttribute('font-family','DM Sans,sans-serif');lb.setAttribute('fill',d.color);lb.setAttribute('dominant-baseline','middle');lb.textContent=d.label;g.appendChild(lb);
+    const ip=document.createElementNS(NS,'text');ip.setAttribute('x',x+w/2);ip.setAttribute('y',y+h*.86);ip.setAttribute('text-anchor','middle');ip.setAttribute('font-size',String(6.5*sY));ip.setAttribute('font-family','JetBrains Mono,monospace');ip.setAttribute('fill','rgba(75,82,128,.7)');ip.setAttribute('dominant-baseline','middle');ip.textContent=d.ip.split('\n')[0];g.appendChild(ip);
+    g.style.cursor='pointer';g.addEventListener('mouseenter',()=>{r2.setAttribute('stroke-width','2.5');});g.addEventListener('mouseleave',()=>{r2.setAttribute('stroke-width','1.5');});
+    svg.appendChild(g);
+  });
+}
+function revealStep(i,anim){const r=STEP_REVEAL[i];if(!r)return;r.devs.forEach(k=>{VIS[k]=true;});r.links.forEach(id=>{LVIS[id]=true;});buildSVG(anim);}
+
+function animPkt(svg,fromK,toK,color,proto,detail,onDone){
+  if(stopped){if(onDone)onDone();return;}
+  const[x1,y1]=devCx(fromK,svg),[x2,y2]=devCx(toK,svg);
+  const lid=findLink(fromK,toK);
+  if(lid){const line=document.getElementById('line-'+lid);if(line){line.setAttribute('stroke',color);line.setAttribute('stroke-opacity','0.9');line.setAttribute('stroke-dasharray','none');setTimeout(()=>{if(line){line.setAttribute('stroke','rgba(124,58,237,.22)');line.setAttribute('stroke-dasharray','5 5');}},1500);}}
+  const pkt=document.createElementNS(NS,'circle');pkt.setAttribute('r','7');pkt.setAttribute('fill',color);pkt.setAttribute('opacity','0.9');
+  const ptxt=document.createElementNS(NS,'text');ptxt.setAttribute('font-size','8');ptxt.setAttribute('fill',color);ptxt.setAttribute('font-family','JetBrains Mono,monospace');ptxt.setAttribute('font-weight','700');
+  svg.appendChild(pkt);svg.appendChild(ptxt);
+  if(detail)showTip(detail,x1,y1,proto,svg);
+  pkt.style.cursor='pointer';pkt.addEventListener('click',()=>{if(detail){pktPinned=true;showTip(detail,x1,y1,proto,svg);}});
+  const steps=32,dx=(x2-x1)/steps,dy=(y2-y1)/steps;let s=0;pkt.setAttribute('cx',x1);pkt.setAttribute('cy',y1);
+  const fd=getFrameDelay();
+  function tick(){if(stopped){try{svg.removeChild(pkt);svg.removeChild(ptxt);}catch(e){}hideTip();if(onDone)onDone();return;}
+    s++;const cx=x1+dx*s,cy=y1+dy*s;pkt.setAttribute('cx',cx);pkt.setAttribute('cy',cy);ptxt.setAttribute('x',cx+9);ptxt.setAttribute('y',cy-5);ptxt.textContent=proto;
+    if(detail&&!pktPinned)moveTip(cx,cy,svg);
+    if(s>=steps){try{svg.removeChild(pkt);svg.removeChild(ptxt);}catch(e){}if(!pktPinned)hideTip();if(onDone)onDone();}else setTimeout(tick,fd);}
+  tick();
+}
+function animHops(svg,hops,color,proto,detail,nat,dnat,onDone){
+  let i=0;function go(){if(stopped){if(onDone)onDone();return;}if(i>=hops.length-1){if(onDone)onDone();return;}
+    const lbl=nat&&i===0?proto+'↑NAT':dnat&&i===0?proto+'↓DNAT':proto;
+    animPkt(svg,hops[i],hops[i+1],color,lbl,i===0?detail:null,()=>{i++;setTimeout(go,stopped?0:150);});}go();
+}
+function showTip(d,x,y,proto,svg){
+  const tip=document.getElementById('pktTip');
+  document.getElementById('ptProto').textContent=proto||d.proto||'-';document.getElementById('ptProto').style.color=d.color||'var(--purple2)';
+  document.getElementById('ptSrc').textContent=d.src||'-';document.getElementById('ptDst').textContent=d.dst||'-';
+  document.getElementById('ptPort').textContent=d.port||'-';document.getElementById('ptPay').textContent=d.payload||'-';
+  const wrap=document.querySelector('.svg-wrap');if(!wrap)return;const sR=svg.getBoundingClientRect();const W=sR.width||760,H=sR.height||360;
+  const px=(x/W)*sR.width,py=(y/H)*sR.height;const wR=wrap.getBoundingClientRect();
+  tip.style.left=Math.min(px+12,wR.width-210)+'px';tip.style.top=Math.max(py-70,4)+'px';tip.classList.add('show');
+}
+function moveTip(x,y,svg){if(pktPinned)return;const tip=document.getElementById('pktTip');if(!tip.classList.contains('show'))return;const wrap=document.querySelector('.svg-wrap');if(!wrap)return;const sR=svg.getBoundingClientRect();const W=sR.width||760,H=sR.height||360;const px=(x/W)*sR.width,py=(y/H)*sR.height;const wR=wrap.getBoundingClientRect();tip.style.left=Math.min(px+12,wR.width-210)+'px';tip.style.top=Math.max(py-70,4)+'px';}
+function hideTip(){if(!pktPinned)document.getElementById('pktTip').classList.remove('show');}
+function closeTip(){pktPinned=false;document.getElementById('pktTip').classList.remove('show','pinned');}
+
+const STEPS=[
+ {id:0,label:'Nettoyage',sub:'Env. existant',color:'#fca5a5',
+  cmds:[{c:'for NS in PC1 PC2 GATEWAY DNS WEB ISP; do\n  ip netns del $NS 2>/dev/null || true\ndone',o:'[-] Namespaces supprimés',t:'ok'},{c:'iptables -t nat -F && iptables -F FORWARD\npkill apache2 named 2>/dev/null || true',o:'Tables NAT vidées\nServices arrêtés',t:'warn'}],
+  exp:'Nettoyage complet avant Lab5 : suppression namespaces résiduels, règles iptables, processus apache2 et named.',
+  tags:[{l:'ip netns del',c:'#818cf8'},{l:'iptables -F',c:'#f87171'},{l:'pkill',c:'#fbbf24'}],
+  tl:null,rt:null,pkts:[]},
+ {id:1,label:'Lab0 : Namespaces',sub:'PC1 PC2 GW ISP + veth',color:'#93c5fd',
+  cmds:[{c:'# Exécution Lab0 : namespaces + veth + IPs\nbash ~/network-admin/lab0/setup-lab0.sh',o:'[✓] PC1 (192.168.10.10) créé\n[✓] PC2 (192.168.20.10) créé\n[✓] GATEWAY (10.1/20.1) créé\n[✓] ISP (209.165.200.225) créé',t:'ok'},{c:'ip netns exec PC1 ping -c 1 192.168.10.1',o:'64 bytes from 192.168.10.1: ttl=64 time=0.12ms\n[✓] PC1 → Gateway OK',t:'ok'}],
+  exp:'Lab0 crée les namespaces Linux isolés (PC1, PC2, GATEWAY, ISP) et les relie via des paires veth. Chaque namespace a sa propre stack réseau indépendante.',
+  tags:[{l:'ip netns add',c:'#60a5fa'},{l:'veth pair',c:'#818cf8'},{l:'ip addr',c:'#34d399'}],
+  tl:'tl-ns',rt:null,
+  pkts:[{hops:['PC1','GW'],color:'#f472b6',proto:'ICMP',detail:{src:'192.168.10.10',dst:'192.168.10.1',port:'-',payload:'ICMP Echo Request (ping GW)',proto:'ICMP',color:'#f472b6'}}]},
+ {id:2,label:'Lab3 : SNAT',sub:'MASQUERADE + Internet',color:'#fde68a',
+  cmds:[{c:'bash ~/network-admin/lab3/enable_static_nat.sh',o:'[✓] ip_forward=1\n[✓] MASQUERADE 192.168.10.0/24 → veth-gw-isp\n[✓] MASQUERADE 192.168.20.0/24 → veth-gw-isp\n[✓] Routes retour ISP',t:'ok'},{c:'ip netns exec PC1 ping -c 1 209.165.200.225',o:'64 bytes from 209.165.200.225: ttl=63 time=0.18ms\n[✓] SNAT fonctionne',t:'ok'}],
+  exp:'SNAT (Source NAT / MASQUERADE) : la GATEWAY remplace l\'IP source des PCs par son IP publique 209.165.200.226 quand les paquets sortent vers l\'ISP.',
+  tags:[{l:'MASQUERADE',c:'#fbbf24'},{l:'POSTROUTING',c:'#f472b6'},{l:'ip_forward=1',c:'#34d399'}],
+  tl:null,rt:'rt4',
+  pkts:[{hops:['PC1','GW','ISP'],color:'#fbbf24',proto:'ICMP',nat:true,detail:{src:'192.168.10.10→209.165.200.226',dst:'209.165.200.225',port:'-',payload:'ICMP Echo (SNAT appliqué)',proto:'ICMP',color:'#fbbf24'}}]},
+ {id:3,label:'Lab4 : DNS BIND9',sub:'Zone lab.test',color:'#fde68a',
+  cmds:[{c:'bash ~/network-admin/lab4/enable_dns.sh',o:'[✓] Namespace DNS créé (192.168.30.2)\n[✓] BIND9 démarré\n[✓] zone lab.test chargée (ns/pc1/pc2)',t:'ok'},{c:'ip netns exec DNS named-checkzone lab.test /etc/bind/db.lab.test',o:'zone lab.test/IN: loaded serial 20260101\nOK',t:'ok'},{c:'ip netns exec PC1 dig PC2.lab.test @192.168.30.2 +short',o:'192.168.20.10',t:'ok'}],
+  exp:'Lab4 déploie BIND9 dans un namespace DNS dédié. La zone lab.test résout les noms des machines. Note: le DNS Lab4 utilisait lab.local — on migre vers lab.test pour éviter le conflit .local (mDNS).',
+  tags:[{l:'BIND9',c:'#fbbf24'},{l:'zone lab.test',c:'#60a5fa'},{l:'UDP:53',c:'#818cf8'}],
+  tl:'tl-dns',rt:'rt2',
+  pkts:[{hops:['PC1','GW','DNS'],color:'#fbbf24',proto:'DNS',detail:{src:'192.168.10.10',dst:'192.168.30.2',port:'53/UDP',payload:'Query: PC2.lab.test A?',proto:'DNS',color:'#fbbf24'}}]},
+ {id:4,label:'Part2 Step1 : Namespace WEB',sub:'veth-gw-web, IP 192.168.40.2',color:'#6ee7b7',
+  cmds:[{c:'ip netns add WEB\nip link add veth-gw-web type veth peer name veth-web\nip link set veth-gw-web netns GATEWAY\nip link set veth-web netns WEB',o:'[✓] Namespace WEB créé\n[✓] Paire veth connectée à GATEWAY',t:'ok'},{c:'ip netns exec WEB ip addr add 192.168.40.2/24 dev veth-web\nip netns exec WEB ip link set veth-web up\nip netns exec GATEWAY ip addr add 192.168.40.1/24 dev veth-gw-web',o:'[✓] WEB IP : 192.168.40.2/24\n[✓] GW interface veth-gw-web : 192.168.40.1',t:'ok'},{c:'ip netns exec WEB ip route add default via 192.168.40.1\nip netns exec PC1 ip route replace 192.168.40.0/24 via 192.168.10.1\nip netns exec PC2 ip route replace 192.168.40.0/24 via 192.168.20.1',o:'[✓] Routes WEB, PC1, PC2 configurées',t:'ok'},{c:'ip netns exec WEB ping -c 1 192.168.40.1',o:'64 bytes from 192.168.40.1: ttl=64 time=0.09ms\n[✓] WEB → Gateway OK',t:'ok'}],
+  exp:'Création du namespace WEB isolé. La paire veth (veth-web / veth-gw-web) relie WEB à la GATEWAY comme un câble virtuel. Les routes permettent à PC1/PC2 d\'atteindre le réseau 192.168.40.0/24.',
+  tags:[{l:'ip netns add WEB',c:'#34d399'},{l:'veth-gw-web',c:'#818cf8'},{l:'ip route replace',c:'#60a5fa'}],
+  tl:'tl-web',rt:'rt3',pkts:[]},
+ {id:5,label:'Part2 : DNS + NAT WEB',sub:'resolv.conf + MASQUERADE',color:'#6ee7b7',
+  cmds:[{c:"ip netns exec WEB bash -c 'echo \"nameserver 192.168.30.2\" > /etc/resolv.conf\necho \"nameserver 8.8.8.8\" >> /etc/resolv.conf'",o:'[✓] resolv.conf WEB configuré',t:'ok'},{c:'ip netns exec GATEWAY iptables -t nat -A POSTROUTING \\\n  -s 192.168.40.0/24 -o veth-gw-isp -j MASQUERADE\nip netns exec ISP ip route add 192.168.40.0/24 via 209.165.200.226',o:'[✓] MASQUERADE WEB → ISP\n[✓] Route retour ISP',t:'ok'},{c:'ip netns exec WEB ping -c 1 8.8.8.8',o:'64 bytes from 8.8.8.8: ttl=113\n[✓] NAT WEB → Internet OK',t:'ok'}],
+  exp:'WEB utilise 192.168.30.2 (DNS interne) + 8.8.8.8 (DNS externe) pour résoudre les paquets. Le MASQUERADE étend le NAT au réseau WEB pour permettre l\'installation des paquets (apt).',
+  tags:[{l:'resolv.conf',c:'#34d399'},{l:'MASQUERADE WEB',c:'#fbbf24'},{l:'8.8.8.8',c:'#60a5fa'}],
+  tl:null,rt:'rt4',pkts:[]},
+ {id:6,label:'Part2 : Apache HTTP',sub:'Installation + port 80',color:'#6ee7b7',
+  cmds:[{c:'ip netns exec WEB apt update\nip netns exec WEB apt install -y apache2',o:'[✓] apache2 installé dans WEB',t:'ok'},{c:'ip netns exec WEB mkdir -p /run/apache2 /var/log/apache2\nip netns exec WEB chown www-data:www-data /run/apache2',o:'[✓] Répertoires runtime créés',t:'ok'},{c:"ip netns exec WEB bash -c 'source /etc/apache2/envvars && /usr/sbin/apache2 -k start'",o:'[✓] Apache démarré',t:'ok'},{c:'ip netns exec WEB ss -tulnp | grep :80',o:'tcp LISTEN 0 511 *:80 users:(("apache2",pid=11270,fd=4))',t:'ok'},{c:'ip netns exec PC1 curl -s http://192.168.40.2',o:'<h1>Web Server is running</h1>',t:'ok'},{c:'ip netns exec PC1 curl -s http://web.lab.test',o:'<h1>Web Server is running</h1>\n[✓] DNS + HTTP fonctionne',t:'big'}],
+  exp:'Apache2 est installé et démarré dans le namespace WEB. La commande ss confirme l\'écoute sur :80. Note: systemctl ne fonctionne pas dans les namespaces, on démarre Apache manuellement.',
+  tags:[{l:'Apache2',c:'#34d399'},{l:'HTTP:80',c:'#22d3ee'},{l:'ip netns exec',c:'#60a5fa'}],
+  tl:'tl-http',rt:'rt3',
+  pkts:[
+   {hops:['PC1','GW','DNS'],color:'#fbbf24',proto:'DNS',detail:{src:'192.168.10.10',dst:'192.168.30.2',port:'53/UDP',payload:'Query: web.lab.test A?\n→ 192.168.40.2',proto:'DNS',color:'#fbbf24'}},
+   {hops:['PC1','GW','WEB'],color:'#22d3ee',proto:'HTTP',delay:2000,detail:{src:'192.168.10.10',dst:'192.168.40.2',port:'80/TCP',payload:'GET / HTTP/1.1\nHost: web.lab.test',proto:'HTTP',color:'#22d3ee'}},
+   {hops:['WEB','GW','PC1'],color:'#22d3ee',proto:'HTTP-200',delay:3500,detail:{src:'192.168.40.2',dst:'192.168.10.10',port:'80/TCP',payload:'HTTP 200 OK\n<h1>Web Server is running</h1>',proto:'HTTP',color:'#22d3ee'}}]},
+ {id:7,label:'Part2 Step10 : DNS web',sub:'Ajout enreg. web IN A',color:'#fde68a',
+  cmds:[{c:'ip netns exec DNS pkill named || true\nsleep 1',o:'[✓] named arrêté',t:'warn'},{c:'# Renommer zone si encore .local\nip netns exec DNS mv /etc/bind/db.lab.local /etc/bind/db.lab.test 2>/dev/null || true\n# Mise à jour named.conf.local → zone "lab.test"\n# Ajout dans db.lab.test :\n#   web  IN  A  192.168.40.2',o:'[✓] Zone migrée vers lab.test\n[✓] Enregistrement web ajouté',t:'ok'},{c:'ip netns exec DNS named -u root -c /etc/bind/named.conf &\nsleep 2',o:'[✓] BIND9 redémarré avec zone lab.test',t:'ok'},{c:'ip netns exec PC1 dig web.lab.test @192.168.30.2 +short',o:'192.168.40.2',t:'ok'},{c:'ip netns exec PC1 curl -s http://web.lab.test',o:'<h1>Web Server is running</h1>\n[✓] Résolution DNS + HTTP OK',t:'big'}],
+  exp:'IMPORTANT (Step 9-10 du lab) : curl web.lab.test retournait "Could not resolve host" car le DNS Lab4 n\'avait que PC1/PC2. On doit AJOUTER l\'entrée web IN A 192.168.40.2 et migrer de .local vers .test.',
+  tags:[{l:'web IN A 192.168.40.2',c:'#fbbf24'},{l:'lab.local→lab.test',c:'#f472b6'},{l:'named restart',c:'#34d399'}],
+  tl:null,rt:'rt2',
+  pkts:[{hops:['PC1','GW','DNS'],color:'#fbbf24',proto:'DNS',detail:{src:'192.168.10.10',dst:'192.168.30.2',port:'53/UDP',payload:'Query: web.lab.test A?\nResponse: 192.168.40.2',proto:'DNS',color:'#fbbf24'}}]},
+ {id:8,label:'Part3 : HTTPS / SSL',sub:'Certificat auto-signé + port 443',color:'#c4b5fd',
+  cmds:[{c:'ip netns exec WEB a2enmod ssl\nip netns exec WEB a2enmod headers',o:'[✓] Modules ssl + headers activés',t:'ok'},{c:'ip netns exec WEB mkdir -p /etc/apache2/ssl\nip netns exec WEB openssl req -x509 -nodes -days 365 \\\n  -newkey rsa:2048 \\\n  -keyout /etc/apache2/ssl/web.lab.test.key \\\n  -out    /etc/apache2/ssl/web.lab.test.crt \\\n  -subj "/C=MA/ST=Rabat/O=UIR/CN=web.lab.test"',o:'Generating a RSA private key...\n[✓] web.lab.test.crt généré (1 an)',t:'ok'},{c:'ip netns exec WEB a2ensite web-ssl.conf',o:'[✓] VirtualHost *:443 activé',t:'ok'},{c:'ip netns exec WEB ss -tlnp | grep -E \':80|:443\'',o:'tcp LISTEN *:80  apache2\ntcp LISTEN *:443 apache2',t:'ok'},{c:'ip netns exec PC1 curl -sk https://web.lab.test',o:'<h1>Web Server is running (HTTPS) - Lab5</h1>',t:'big'},{c:"echo | openssl s_client -connect 192.168.40.2:443 2>/dev/null | openssl x509 -noout -subject -dates",o:'subject=C=MA, ST=Rabat, O=UIR, CN=web.lab.test\nnotBefore=Apr 12 14:07:12 2026 GMT\nnotAfter =Apr 12 14:07:12 2027 GMT\n[✓] Certificat SSL valide',t:'ok'}],
+  exp:'HTTPS utilise TLS pour chiffrer la communication. Handshake : SYN→SYN-ACK→ACK (TCP) puis ClientHello→ServerHello→Certificate (TLS). Le certificat auto-signé est accepté avec -k (curl) ou -sk.',
+  tags:[{l:'TLS 1.3',c:'#818cf8'},{l:'RSA:2048',c:'#f472b6'},{l:'HTTPS:443',c:'#34d399'},{l:'HSTS',c:'#60a5fa'}],
+  tl:'tl-tls',rt:'rt3',
+  pkts:[
+   {hops:['PC1','GW'],color:'#818cf8',proto:'TCP-SYN',detail:{src:'192.168.10.10',dst:'192.168.40.2',port:'443/TCP',payload:'TCP SYN — Handshake init',proto:'TCP',color:'#818cf8'}},
+   {hops:['GW','WEB'],color:'#818cf8',proto:'TCP-SYN',delay:700},
+   {hops:['WEB','GW'],color:'#818cf8',proto:'SYN-ACK',delay:1400,detail:{src:'192.168.40.2',dst:'192.168.10.10',port:'443/TCP',payload:'TCP SYN-ACK',proto:'TCP',color:'#818cf8'}},
+   {hops:['GW','PC1'],color:'#818cf8',proto:'SYN-ACK',delay:1900},
+   {hops:['PC1','GW'],color:'#c4b5fd',proto:'ClientHello',delay:2600,detail:{src:'192.168.10.10',dst:'192.168.40.2',port:'443/TCP',payload:'TLS ClientHello\nTLS 1.3, SNI=web.lab.test',proto:'TLS',color:'#c4b5fd'}},
+   {hops:['GW','WEB'],color:'#c4b5fd',proto:'ClientHello',delay:3100},
+   {hops:['WEB','GW'],color:'#c4b5fd',proto:'Certificate',delay:3700,detail:{src:'192.168.40.2',dst:'192.168.10.10',port:'443/TCP',payload:'TLS ServerHello\nCertificate: web.lab.test.crt\nCN=web.lab.test',proto:'TLS',color:'#c4b5fd'}},
+   {hops:['GW','PC1'],color:'#c4b5fd',proto:'Certificate',delay:4200},
+   {hops:['PC1','GW'],color:'#34d399',proto:'HTTPS',delay:5000,detail:{src:'192.168.10.10',dst:'192.168.40.2',port:'443/TCP',payload:'GET / HTTP/1.1 [chiffré TLS]\nHost: web.lab.test',proto:'HTTPS',color:'#34d399'}},
+   {hops:['GW','WEB'],color:'#34d399',proto:'HTTPS',delay:5500},
+   {hops:['WEB','GW'],color:'#34d399',proto:'HTTPS-200',delay:6100,detail:{src:'192.168.40.2',dst:'192.168.10.10',port:'443/TCP',payload:'HTTP 200 OK [chiffré TLS]\n<h1>Web Server is running (HTTPS)</h1>',proto:'HTTPS',color:'#34d399'}},
+   {hops:['GW','PC1'],color:'#34d399',proto:'HTTPS-200',delay:6600}]},
+ {id:9,label:'Part3 Step8 : DNAT (Bonus)',sub:'Exposition externe via ISP',color:'#f9a8d4',
+  cmds:[{c:'ip netns exec GATEWAY iptables -t nat -A PREROUTING \\\n  -i veth-gw-isp -p tcp --dport 443 \\\n  -j DNAT --to-destination 192.168.40.2:443',o:'[✓] DNAT : 209.165.200.226:443 → 192.168.40.2:443',t:'ok'},{c:'ip netns exec GATEWAY iptables -A FORWARD \\\n  -p tcp -d 192.168.40.2 --dport 443 \\\n  -m state --state NEW,ESTABLISHED,RELATED -j ACCEPT',o:'[✓] FORWARD autorisé',t:'ok'},{c:"ip netns exec ISP curl -sk --resolve 'web.lab.test:443:209.165.200.226' https://209.165.200.226",o:'<h1>Web Server is running (HTTPS) - Lab5</h1>\n[✓] DNAT fonctionne ! ISP → GW → WEB',t:'big'}],
+  exp:'DNAT (Destination NAT) : trafic entrant sur l\'IP publique 209.165.200.226:443 est redirigé vers le WEB interne 192.168.40.2:443. Démontre comment exposer un service interne depuis l\'extérieur.',
+  tags:[{l:'PREROUTING',c:'#f472b6'},{l:'DNAT',c:'#fbbf24'},{l:'TCP:443',c:'#818cf8'}],
+  tl:'tl-dnat',rt:'rt4',
+  pkts:[{hops:['ISP','GW','WEB'],color:'#f9a8d4',proto:'HTTPS',dnat:true,detail:{src:'209.165.200.225',dst:'209.165.200.226→192.168.40.2',port:'443/TCP',payload:'HTTPS depuis Internet\nDNAT: IP dest réécrite',proto:'DNAT',color:'#f9a8d4'}}]},
+ {id:10,label:'Tests & Validation',sub:'Vérification finale Lab5',color:'#6ee7b7',
+  cmds:[{c:'ip netns exec PC1 ping -c 3 192.168.10.1',o:'3 packets, 0% loss\n[✓] LAN OK (TTL=64)',t:'ok'},{c:'ip netns exec PC1 ping -c 1 192.168.30.2',o:'64 bytes ttl=63 time=3.18ms\n[TTL=63 → 1 saut routé Gateway]',t:'ok'},{c:'ip netns exec WEB ss -tulnp | grep -E \':80|:443\'',o:'tcp LISTEN *:80  apache2\ntcp LISTEN *:443 apache2',t:'ok'},{c:'ip netns exec DNS named-checkzone lab.test /etc/bind/db.lab.test',o:'zone lab.test/IN: loaded serial 20260101\nOK',t:'ok'},{c:'ip netns exec PC1 dig web.lab.test +short',o:'192.168.40.2',t:'ok'},{c:'ip netns exec PC1 curl -sk https://web.lab.test',o:'<h1>LAB 5 OK - WEB SERVER</h1>\n[✓] DNS ✓ Routing ✓ TLS ✓ Apache ✓',t:'big'},{c:'ip netns exec PC2 curl -sk https://web.lab.test',o:'<h1>LAB 5 OK - WEB SERVER</h1>\n[✓] PC2 HTTPS OK',t:'big'}],
+  exp:'✅ VALIDATION Lab5 : PC1 et PC2 accèdent à web.lab.test via HTTPS. DNS résout correctement, Gateway route inter-réseaux, Apache répond avec TLS. TTL=63 prouve le routage par la Gateway.',
+  tags:[{l:'✓ DNS',c:'#fbbf24'},{l:'✓ Routing',c:'#60a5fa'},{l:'✓ TLS',c:'#818cf8'},{l:'✓ Apache',c:'#34d399'},{l:'✓ HTTPS',c:'#f472b6'}],
+  tl:'tl-https',rt:null,
+  pkts:[
+   {hops:['PC1','GW','DNS'],color:'#fbbf24',proto:'DNS',detail:{src:'192.168.10.10',dst:'192.168.30.2',port:'53/UDP',payload:'dig web.lab.test → 192.168.40.2',proto:'DNS',color:'#fbbf24'}},
+   {hops:['PC1','GW','WEB'],color:'#34d399',proto:'HTTPS',delay:2000,detail:{src:'192.168.10.10',dst:'192.168.40.2',port:'443/TCP',payload:'curl -sk https://web.lab.test\n→ LAB 5 OK',proto:'HTTPS',color:'#34d399'}},
+   {hops:['PC2','GW','WEB'],color:'#34d399',proto:'HTTPS',delay:3500,detail:{src:'192.168.20.10',dst:'192.168.40.2',port:'443/TCP',payload:'curl -sk https://web.lab.test\n→ LAB 5 OK (PC2)',proto:'HTTPS',color:'#34d399'}}]}
+];
+
+function buildList(){
+  const ul=document.getElementById('stepsList');ul.innerHTML='';
+  STEPS.forEach((s,i)=>{const d=document.createElement('div');d.className='sb-item';d.id='si-'+i;d.innerHTML=`<div class="snum" id="sn-${i}">${i}</div><div><div class="sl">${s.label}</div><div class="ss">${s.sub}</div></div>`;d.onclick=()=>runStep(i);ul.appendChild(d);});
+}
+function stepState(i,st){const el=document.getElementById('si-'+i);if(!el)return;const sn=document.getElementById('sn-'+i);el.classList.remove('active','done');if(st==='active')el.classList.add('active');if(st==='done'){el.classList.add('done');if(sn)sn.textContent='✓';}}
+function setTL(id,st){if(!id)return;const el=document.getElementById(id);if(!el)return;el.classList.remove('active','done');el.classList.add(st);}
+function hlRoute(id){document.querySelectorAll('.rt-row').forEach(r=>r.classList.remove('hl'));if(id){const r=document.getElementById(id);if(r)r.classList.add('hl');}}
+function setAn(step){
+  document.getElementById('anBody').textContent=step.exp;
+  const tags=document.getElementById('anTags');tags.innerHTML='';
+  step.tags.forEach(t=>{const s=document.createElement('span');s.className='atag';s.style.cssText=`background:${t.c}30;color:${t.c};border:1px solid ${t.c}60`;s.textContent=t.l;tags.appendChild(s);});
+}
+function showARP(){tAdd(`<span class="td"># ARP Resolution</span>`);tAdd(`<span class="tw">ARP Request → Who has 192.168.10.1? Tell 192.168.10.10</span>`);setTimeout(()=>{tAdd(`<span class="tok">ARP Reply  ← 192.168.10.1 is at 0a:0b:0c:0d:0e:01</span>`);tAdd('');},600);}
+function runStep(i){
+  if(running)return;running=true;stopped=false;curStep=i;
+  const step=STEPS[i];stepState(i,'active');
+  if(step.tl)setTL(step.tl,'active');if(step.rt)hlRoute(step.rt);setAn(step);revealStep(i,true);
+  if(i===1)setTimeout(()=>showARP(),300);
+  tAdd(`<span class="ts-t">━━━ ${step.label.toUpperCase()} ━━━</span>`);tAdd('');
+  runCmds(step.cmds,0,()=>{
+    const svg=document.getElementById('topoSvg');
+    step.pkts.forEach(p=>{const delay=p.delay||0;setTimeout(()=>{if(!stopped)animHops(svg,p.hops,p.color,p.proto,p.detail||null,p.nat||false,p.dnat||false,null);},delay);});
+    const maxD=Math.max(...step.pkts.map(p=>(p.delay||0)+1800),1400);
+    setTimeout(()=>{stepState(i,'done');if(step.tl)setTL(step.tl,'done');running=false;},maxD);
+  });
+}
+function nextStep(){const n=curStep+1;if(n<STEPS.length)runStep(n);}
+function runAll(){resetAll();let i=0;function go(){if(i>=STEPS.length)return;runStep(i);const d=STEPS[i].cmds.reduce((s,c)=>s+c.c.length*getCmdDelay()+700,0)+2200;setTimeout(()=>{i++;go();},d);}go();}
+
+function showTests(){
+  if(running)return;running=true;stopped=false;
+  const svg=document.getElementById('topoSvg');
+  tAdd(`<span class="ts-t">━━━ TESTS & VALIDATION LAB 5 ━━━</span>`);tAdd('');
+  const tests=[
+    {n:'Test — Connectivité PC1→GW',c:'ip netns exec PC1 ping -c 3 192.168.10.1',o:'3 packets, 0% loss — TTL=64',pkt:{hops:['PC1','GW'],color:'#f472b6',proto:'ICMP',detail:{src:'192.168.10.10',dst:'192.168.10.1',port:'-',payload:'ICMP Echo Request',proto:'ICMP',color:'#f472b6'}}},
+    {n:'Test — DNS resolution',c:'ip netns exec PC1 dig web.lab.test @192.168.30.2 +short',o:'192.168.40.2',pkt:{hops:['PC1','GW','DNS'],color:'#fbbf24',proto:'DNS',detail:{src:'192.168.10.10',dst:'192.168.30.2',port:'53/UDP',payload:'dig web.lab.test',proto:'DNS',color:'#fbbf24'}}},
+    {n:'Test — Apache ports 80/443',c:"ip netns exec WEB ss -tulnp | grep -E ':80|:443'",o:'tcp LISTEN *:80  apache2\ntcp LISTEN *:443 apache2',pkt:null},
+    {n:'Test — HTTPS PC1',c:'ip netns exec PC1 curl -sk https://web.lab.test',o:'<h1>LAB 5 OK - WEB SERVER</h1>\n[✓] DNS ✓ Routing ✓ TLS ✓',pkt:{hops:['PC1','GW','WEB'],color:'#34d399',proto:'HTTPS',detail:{src:'192.168.10.10',dst:'192.168.40.2',port:'443/TCP',payload:'GET / HTTPS\n→ LAB 5 OK',proto:'HTTPS',color:'#34d399'}}},
+    {n:'Test — HTTPS PC2',c:'ip netns exec PC2 curl -sk https://web.lab.test',o:'<h1>LAB 5 OK - WEB SERVER</h1>\n[✓] PC2 OK',pkt:{hops:['PC2','GW','WEB'],color:'#34d399',proto:'HTTPS',detail:{src:'192.168.20.10',dst:'192.168.40.2',port:'443/TCP',payload:'GET / HTTPS PC2\n→ LAB 5 OK',proto:'HTTPS',color:'#34d399'}}},
+  ];
+  let delay=0;tests.forEach(t=>{setTimeout(()=>{tAdd(`<span class="td"># ${t.n}</span>`);typeCmd(t.c,()=>{setTimeout(()=>{const cl=t.o.includes('LAB 5')?'tb':'tok';t.o.split('\n').forEach(l=>tAdd(`<span class="${cl}">${l}</span>`));tAdd('');if(t.pkt&&!stopped)animHops(svg,t.pkt.hops,t.pkt.color,t.pkt.proto,t.pkt.detail||null);},200);});},delay);delay+=t.c.length*getCmdDelay()+1400;});
+  setTimeout(()=>{setTL('tl-https','done');running=false;},delay+1000);
+}
+const ERRORS=[
+  {ttl:'DNS non résolu',dsc:'web.lab.test n\'est pas dans la zone DNS.\nFix: ajouter "web IN A 192.168.40.2" dans db.lab.test',cmd:'ip netns exec PC1 curl -sk https://web.lab.test',o:'curl: (6) Could not resolve host: web.lab.test'},
+  {ttl:'Certificat SSL absent',dsc:'Module SSL non configuré. Port 443 fermé.',cmd:'ip netns exec PC1 curl -k https://192.168.40.2',o:'curl: (35) OpenSSL SSL_connect error\ncurl: (7) Connection refused port 443'},
+  {ttl:'Route manquante',dsc:'PC1 n\'a pas de route vers 192.168.40.0/24.',cmd:'ip netns exec PC1 curl http://192.168.40.2',o:'curl: (7) Failed to connect: Network is unreachable'},
+  {ttl:'Apache non démarré',dsc:'Apache2 n\'écoute pas dans le namespace WEB.',cmd:"ip netns exec WEB ss -tlnp | grep :80",o:'(aucun résultat — port 80 non ouvert)'},
+];
+let errIdx=0;
+function cycleError(){const e=ERRORS[errIdx++%ERRORS.length];document.getElementById('errTtl').textContent=e.ttl;document.getElementById('errDsc').textContent=e.dsc;document.getElementById('errOv').classList.add('show');tAdd(`<span class="ts-t">━━━ ERROR: ${e.ttl} ━━━</span>`);typeCmd(e.cmd,()=>{setTimeout(()=>{e.o.split('\n').forEach(l=>tAdd(`<span class="ter">${l}</span>`));tAdd('');},200);});}
+function hideErr(){document.getElementById('errOv').classList.remove('show');}
+function resetAll(){
+  curStep=-1;running=false;stopped=false;pktPinned=false;
+  Object.keys(VIS).forEach(k=>VIS[k]=false);Object.keys(LVIS).forEach(k=>LVIS[k]=false);
+  document.getElementById('termOut').innerHTML='<div class="td"># Reset — Prêt pour Lab 5</div><br>';
+  document.getElementById('anBody').textContent='Sélectionnez une étape.';document.getElementById('anTags').innerHTML='';
+  document.querySelectorAll('.sb-item').forEach((el,i)=>{el.classList.remove('active','done');const sn=document.getElementById('sn-'+i);if(sn)sn.textContent=i;});
+  document.querySelectorAll('.tls').forEach(el=>el.classList.remove('active','done'));
+  document.querySelectorAll('.rt-row').forEach(el=>el.classList.remove('hl'));
+  document.getElementById('pktTip').classList.remove('show','pinned');buildSVG(false);
+}
+function setMode(m){MODE.v=m;document.getElementById('mPed').className='mbtn '+(m==='ped'?'on':'off');document.getElementById('mReal').className='mbtn '+(m==='real'?'on':'off');buildSVG(false);}
+
+/* ── PAGE 2 FLUX ── */
+const FLUX_SEQ=[
+  {step:'1. ARP Request',src:'PC1',dst:'GW',hops:['PC1','GW'],color:'#bbf7d0',proto:'ARP',port:'-',payload:'Who has 192.168.10.1? Tell 192.168.10.10\n(Découverte MAC de la Gateway)',analysis:'PC1 ne connaît pas l\'adresse MAC de la Gateway. Il envoie un broadcast ARP niveau 2 pour obtenir cette information avant d\'envoyer des paquets IP.'},
+  {step:'2. DNS Query — web.lab.test',src:'PC1',dst:'DNS',hops:['PC1','GW','DNS'],color:'#fde68a',proto:'DNS',port:'53/UDP',payload:'Query: web.lab.test A?\nID: 0x1234, Flags: Standard query\n/etc/resolv.conf → 192.168.30.2',analysis:'PC1 envoie une requête DNS UDP:53 vers son résolveur configuré (192.168.30.2). La Gateway route le paquet de 192.168.10.0/24 vers 192.168.30.0/24.'},
+  {step:'3. DNS Response — 192.168.40.2',src:'DNS',dst:'PC1',hops:['DNS','GW','PC1'],color:'#fde68a',proto:'DNS',port:'53/UDP',payload:'Response: web.lab.test A 192.168.40.2\nTTL: 604800\n(enreg. ajouté Step 10 Lab5)',analysis:'BIND9 retourne l\'IP 192.168.40.2. PC1 sait maintenant vers quelle IP envoyer sa requête HTTPS. Sans cet enregistrement, curl retourne "Could not resolve host".'},
+  {step:'4. TCP SYN → port 443',src:'PC1',dst:'WEB',hops:['PC1','GW','WEB'],color:'#818cf8',proto:'TCP',port:'443/TCP',payload:'SYN\nSrc: 192.168.10.10:52341\nDst: 192.168.40.2:443\n(Handshake step 1)',analysis:'PC1 initie le TCP three-way handshake vers le port 443 du serveur WEB. La Gateway consulte sa table de routage et envoie vers veth-gw-web.'},
+  {step:'5. TCP SYN-ACK',src:'WEB',dst:'PC1',hops:['WEB','GW','PC1'],color:'#818cf8',proto:'TCP',port:'443/TCP',payload:'SYN-ACK\nSrc: 192.168.40.2:443\nDst: 192.168.10.10:52341',analysis:'Apache accepte la connexion TCP. Le SYN-ACK revient via la Gateway. Le canal TCP est prêt pour le handshake TLS.'},
+  {step:'6. TLS ClientHello',src:'PC1',dst:'WEB',hops:['PC1','GW','WEB'],color:'#c4b5fd',proto:'TLS',port:'443/TCP',payload:'TLS ClientHello\nVersion: TLS 1.3\nCipher suites: TLS_AES_256_GCM\nExtensions: SNI=web.lab.test',analysis:'PC1 initie le handshake TLS. Il propose les algorithmes cryptographiques supportés et envoie le Server Name Indication (SNI) pour que le serveur choisisse le bon certificat.'},
+  {step:'7. TLS ServerHello + Certificate',src:'WEB',dst:'PC1',hops:['WEB','GW','PC1'],color:'#c4b5fd',proto:'TLS',port:'443/TCP',payload:'TLS ServerHello\nCertificate: web.lab.test.crt\nSubject: CN=web.lab.test\nIssuer: self-signed\nValid: Apr 2026 → Apr 2027\nKeyExchange: ECDHE',analysis:'Apache envoie son certificat auto-signé (généré avec openssl req -x509). PC1 vérifie le CN=web.lab.test. Avec curl -sk, la vérification CA est ignorée (s=silent, k=insecure).'},
+  {step:'8. HTTPS GET Request (chiffré)',src:'PC1',dst:'WEB',hops:['PC1','GW','WEB'],color:'#34d399',proto:'HTTPS',port:'443/TCP',payload:'[Encrypted Application Data]\nGET / HTTP/1.1\nHost: web.lab.test\nUser-Agent: curl/7.88\n(tout chiffré AES-256-GCM)',analysis:'La requête HTTP est encapsulée dans le tunnel TLS chiffré. La Gateway voit seulement du trafic TCP:443 opaque. Seuls PC1 et WEB peuvent déchiffrer.'},
+  {step:'9. HTTPS 200 OK Response',src:'WEB',dst:'PC1',hops:['WEB','GW','PC1'],color:'#34d399',proto:'HTTPS',port:'443/TCP',payload:'[Encrypted Application Data]\nHTTP/1.1 200 OK\nContent-Type: text/html\n\n<h1>LAB 5 OK - WEB SERVER</h1>',analysis:'Apache génère la réponse HTML, l\'encapsule dans TLS. La réponse est routée par la Gateway vers PC1. curl -sk déchiffre et affiche le contenu. Lab5 validé !'},
+];
+let fluxHist2=[];
+
+function buildFluxSvg(){
+  const svg=document.getElementById('fluxSvg');if(!svg)return;
+  const r=svg.getBoundingClientRect();const W=r.width||640,H=r.height||300;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML='';
+  const sX=W/640,sY=H/300;
+  Object.entries(DEV).forEach(([k,d])=>{
+    const w=d.w*.85*sX,h=d.h*.8*sY,x=d.x*.84*sX,y=d.y*.75*sY+18*sY;
+    const g=document.createElementNS(NS,'g');g.id='fdev-'+k;
+    const r2=document.createElementNS(NS,'rect');r2.setAttribute('x',x);r2.setAttribute('y',y);r2.setAttribute('width',w);r2.setAttribute('height',h);r2.setAttribute('rx',8);r2.setAttribute('fill',d.fill);r2.setAttribute('stroke',d.color);r2.setAttribute('stroke-width','1.5');g.appendChild(r2);
+    const ic=document.createElementNS(NS,'text');ic.setAttribute('x',x+w/2);ic.setAttribute('y',y+h*.4);ic.setAttribute('text-anchor','middle');ic.setAttribute('font-size',String(11*sY));ic.setAttribute('dominant-baseline','middle');ic.textContent=d.icon;g.appendChild(ic);
+    const lb=document.createElementNS(NS,'text');lb.setAttribute('x',x+w/2);lb.setAttribute('y',y+h*.67);lb.setAttribute('text-anchor','middle');lb.setAttribute('font-size',String(8*sY));lb.setAttribute('font-weight','700');lb.setAttribute('font-family','DM Sans,sans-serif');lb.setAttribute('fill',d.color);lb.setAttribute('dominant-baseline','middle');lb.textContent=d.label;g.appendChild(lb);
+    const ip2=document.createElementNS(NS,'text');ip2.setAttribute('x',x+w/2);ip2.setAttribute('y',y+h*.87);ip2.setAttribute('text-anchor','middle');ip2.setAttribute('font-size',String(6*sY));ip2.setAttribute('font-family','JetBrains Mono,monospace');ip2.setAttribute('fill','rgba(75,82,128,.7)');ip2.setAttribute('dominant-baseline','middle');ip2.textContent=d.ip.split('\n')[0];g.appendChild(ip2);
+    svg.appendChild(g);
+  });
+  LINKS.forEach(lnk=>{
+    const[x1,y1]=fluxDevCx(lnk.a,svg),[x2,y2]=fluxDevCx(lnk.b,svg);
+    const line=document.createElementNS(NS,'line');line.setAttribute('x1',x1);line.setAttribute('y1',y1);line.setAttribute('x2',x2);line.setAttribute('y2',y2);line.setAttribute('stroke','rgba(124,58,237,.2)');line.setAttribute('stroke-width','1.5');line.setAttribute('stroke-dasharray','4 4');line.id='fline-'+lnk.id;svg.insertBefore(line,svg.firstChild);
+  });
+}
+function fluxDevCx(k,svg){const d=DEV[k];const r=svg.getBoundingClientRect();const W=r.width||640,H=r.height||300;const sX=W/640,sY=H/300;return[(d.x*.84+d.w*.85/2)*sX,(d.y*.75+d.h*.8/2)*sY+18*sY];}
+function animFluxPkt(svg,hops,color,proto,pktData,onDone){
+  if(fluxStopped){if(onDone)onDone();return;}
+  let i=0;function go(){if(fluxStopped){if(onDone)onDone();return;}if(i>=hops.length-1){if(onDone)onDone();return;}
+    const[x1,y1]=fluxDevCx(hops[i],svg),[x2,y2]=fluxDevCx(hops[i+1],svg);
+    const lid=findLink(hops[i],hops[i+1]);if(lid){const line=document.getElementById('fline-'+lid);if(line){line.setAttribute('stroke',color);line.setAttribute('stroke-opacity','.9');line.setAttribute('stroke-dasharray','none');setTimeout(()=>{if(line){line.setAttribute('stroke','rgba(124,58,237,.2)');line.setAttribute('stroke-dasharray','4 4');}},1400);}}
+    const pkt=document.createElementNS(NS,'circle');pkt.setAttribute('r','6');pkt.setAttribute('fill',color);pkt.setAttribute('opacity','.9');pkt.style.cursor='pointer';pkt.addEventListener('click',()=>showFluxDetail(pktData));
+    const ptxt=document.createElementNS(NS,'text');ptxt.setAttribute('font-size','7');ptxt.setAttribute('fill',color);ptxt.setAttribute('font-family','JetBrains Mono,monospace');ptxt.setAttribute('font-weight','700');
+    svg.appendChild(pkt);svg.appendChild(ptxt);
+    const steps=32,dx=(x2-x1)/steps,dy=(y2-y1)/steps;let s=0;pkt.setAttribute('cx',x1);pkt.setAttribute('cy',y1);
+    const fd=getFrameDelay();
+    function tick(){if(fluxStopped){try{svg.removeChild(pkt);svg.removeChild(ptxt);}catch(e){}if(onDone)onDone();return;}
+      s++;const cx=x1+dx*s,cy=y1+dy*s;pkt.setAttribute('cx',cx);pkt.setAttribute('cy',cy);ptxt.setAttribute('x',cx+7);ptxt.setAttribute('y',cy-4);ptxt.textContent=proto;
+      if(s>=steps){try{svg.removeChild(pkt);svg.removeChild(ptxt);}catch(e){}i++;setTimeout(go,100);}else setTimeout(tick,fd);}
+    tick();}go();
+}
+function addWsRow(d,idx){
+  const c=document.getElementById('wsRows');if(!c)return;
+  const div=document.createElement('div');div.className='ws-r';div.id='wsr-'+idx;
+  div.innerHTML=`<span class="ws-n">${wsFluxN++}</span><span class="ws-src">${d.src}</span><span class="ws-arr">→</span><span class="ws-dst">${d.dst||d.hops.slice(-1)[0]}</span><span class="wp ${d.proto}">${d.proto}</span><span class="ws-port">:${d.port||'-'}</span><span class="ws-info">${d.step}</span>`;
+  div.onclick=()=>showFluxDetail(d);c.appendChild(div);c.scrollTop=c.scrollHeight;
+}
+function showFluxDetail(d){
+  frTab(1);const c=document.getElementById('frc1');if(!c)return;
+  c.innerHTML=`<div class="pkt-card">
+    <div class="pkt-card-hdr"><span class="pkt-card-proto wp ${d.proto}" style="font-size:10px;padding:3px 10px">${d.proto}</span><span class="pkt-card-step">${d.step}</span></div>
+    <div class="pkt-card-body">
+      <div class="pcf"><div class="pcf-k">SRC IP</div><div class="pcf-v">${d.src}</div></div>
+      <div class="pcf"><div class="pcf-k">DST IP</div><div class="pcf-v">${d.dst||d.hops.slice(-1)[0]}</div></div>
+      <div class="pcf"><div class="pcf-k">Port</div><div class="pcf-v">${d.port||'-'}</div></div>
+      <div class="pcf"><div class="pcf-k">Chemin</div><div class="pcf-v">${d.hops.join('→')}</div></div>
+    </div>
+    <div class="pkt-payload"><div class="pkt-payload-t">Payload / Contenu</div><div class="pkt-payload-b">${d.payload}</div></div>
+    <div class="pkt-path">${d.hops.map(h=>`<span class="path-n">${h}</span>`).join('<span style="color:var(--txt3)"> → </span>')}</div>
+    <div class="pkt-analysis">${d.analysis}</div>
+  </div>`;
+}
+function updateHist(){
+  const c=document.getElementById('histCont');if(!c)return;c.innerHTML='';
+  fluxHist2.forEach((d,i)=>{
+    const div=document.createElement('div');div.className='hist-item';
+    div.innerHTML=`<div class="hist-dot" style="background:${d.color}"></div><div class="hist-body"><div class="hist-step">${d.step}</div><div class="hist-desc">${d.src} → ${d.dst||d.hops.slice(-1)[0]}</div><div class="hist-cmd">${d.proto} :${d.port||'-'}</div></div>`;
+    div.onclick=()=>showFluxDetail(d);c.appendChild(div);
+  });
+}
+function runFlux(){
+  if(fluxRunning)return;fluxRunning=true;fluxStopped=false;
+  buildFluxSvg();wsFluxN=1;fluxHist2=[];document.getElementById('wsRows').innerHTML='';
+  document.getElementById('histCont').innerHTML='<div class="empty-state"><div class="empty-ico">⏳</div><div class="empty-t">Simulation HTTPS...</div></div>';
+  const svg=document.getElementById('fluxSvg');if(!svg)return;
+  const subset=[0,1,2,3,4,5,6,7,8];let idx=0;
+  function next(){if(fluxStopped){fluxRunning=false;return;}if(idx>=subset.length){fluxRunning=false;return;}
+    const fi=subset[idx];const d={...FLUX_SEQ[fi],dst:FLUX_SEQ[fi].hops.slice(-1)[0],_idx:idx};
+    fluxHist2.push(d);updateHist();addWsRow(d,idx);
+    animFluxPkt(svg,d.hops,d.color,d.proto,d,()=>{idx++;setTimeout(next,fluxStopped?0:380);});}next();
+}
+function runFullFlux(){
+  if(fluxRunning)return;fluxRunning=true;fluxStopped=false;
+  buildFluxSvg();wsFluxN=1;fluxHist2=[];document.getElementById('wsRows').innerHTML='';
+  document.getElementById('histCont').innerHTML='<div class="empty-state"><div class="empty-ico">⏳</div><div class="empty-t">Flux complet HTTPS...</div></div>';
+  const svg=document.getElementById('fluxSvg');if(!svg)return;
+  let idx=0;function next(){if(fluxStopped){fluxRunning=false;return;}if(idx>=FLUX_SEQ.length){fluxRunning=false;return;}
+    const d={...FLUX_SEQ[idx],dst:FLUX_SEQ[idx].hops.slice(-1)[0],_idx:idx};
+    fluxHist2.push(d);updateHist();addWsRow(d,idx);
+    animFluxPkt(svg,d.hops,d.color,d.proto,d,()=>{idx++;setTimeout(next,fluxStopped?0:320);});}next();
+}
+function resetFlux(){fluxStopped=true;fluxRunning=false;wsFluxN=1;fluxHist2=[];document.getElementById('wsRows').innerHTML='';document.getElementById('frc1').innerHTML='<div class="empty-state"><div class="empty-ico">🌐</div><div class="empty-t">Aucun paquet HTTPS</div><div class="empty-s">Lancez la simulation</div></div>';document.getElementById('histCont').innerHTML='<div class="empty-state"><div class="empty-ico">📋</div><div class="empty-t">Lancez la simulation</div></div>';buildFluxSvg();}
+function frTab(n){document.getElementById('frt1').classList.toggle('active',n===1);document.getElementById('frt2').classList.toggle('active',n===2);document.getElementById('frc1').style.display=n===1?'block':'none';document.getElementById('frc2').style.display=n===2?'block':'none';}
+
+/* ── PAGE 3 SLIDES ── */
+const SLIDES=[
+ {title:'Topologie et Architecture du Lab 5',sub:'Infrastructure logique basée sur Linux network namespaces',num:'Slide 1 / 9',
+  html:`<div class="slide-body">
+   <div class="info-card"><div class="ic-title"><span class="ic-ico">📋</span>Objectifs du Lab 5</div><div class="ic-body">1. Comprendre et implémenter la résolution de noms DNS pour des services internes.<br>2. Déployer et configurer un serveur web accessible via un nom d'hôte DNS, avec accès sécurisé via HTTPS.<br><br><strong>Hypothèses :</strong> Lab0 (topologie), Lab3 (SNAT), Lab4 (DNS) déjà opérationnels. Le DNS Lab4 utilise lab.local → on doit migrer vers lab.test (conflit .local avec mDNS).</div></div>
+   <div class="s3col">
+    <div class="dev-card" style="border-color:#60a5fa;background:#eff6ff"><div class="dc-name" style="color:#2563eb">💻 PC1/PC2</div><div class="dc-ip">10.10/20.10/24</div><div class="dc-tags"><span class="dc-tag" style="background:#dbeafe;color:#1e40af">Clients</span><span class="dc-tag" style="background:#dbeafe;color:#1e40af">curl</span></div></div>
+    <div class="dev-card" style="border-color:#818cf8;background:#eef2ff"><div class="dc-name" style="color:#4338ca">⚡ GATEWAY</div><div class="dc-ip">Multi-interface</div><div class="dc-tags"><span class="dc-tag" style="background:#e0e7ff;color:#3730a3">Routage</span><span class="dc-tag" style="background:#e0e7ff;color:#3730a3">SNAT</span><span class="dc-tag" style="background:#e0e7ff;color:#3730a3">DNAT</span></div></div>
+    <div class="dev-card" style="border-color:#fbbf24;background:#fffbeb"><div class="dc-name" style="color:#d97706">📡 DNS</div><div class="dc-ip">192.168.30.2/24</div><div class="dc-tags"><span class="dc-tag" style="background:#fef3c7;color:#92400e">BIND9</span><span class="dc-tag" style="background:#fef3c7;color:#92400e">lab.test</span></div></div>
+    <div class="dev-card" style="border-color:#34d399;background:#ecfdf5"><div class="dc-name" style="color:#059669">🌐 WEB</div><div class="dc-ip">192.168.40.2/24</div><div class="dc-tags"><span class="dc-tag" style="background:#d1fae5;color:#065f46">Apache2</span><span class="dc-tag" style="background:#d1fae5;color:#065f46">HTTP:80</span><span class="dc-tag" style="background:#d1fae5;color:#065f46">HTTPS:443</span></div></div>
+    <div class="dev-card" style="border-color:#f87171;background:#fff1f2"><div class="dc-name" style="color:#dc2626">☁️ ISP</div><div class="dc-ip">209.165.200.225/27</div><div class="dc-tags"><span class="dc-tag" style="background:#fee2e2;color:#991b1b">WAN</span><span class="dc-tag" style="background:#fee2e2;color:#991b1b">DNAT:443</span></div></div>
+   </div>
+   <div class="info-card"><div class="ic-title"><span class="ic-ico">🔗</span>Interfaces veth (câbles virtuels)</div><div class="ic-body" style="font-family:'JetBrains Mono',monospace;font-size:10px;line-height:1.8">PC1 ←→ veth-pc1/veth-gw1 ←→ GATEWAY (192.168.10.0/24)<br>PC2 ←→ veth-pc2/veth-gw2 ←→ GATEWAY (192.168.20.0/24)<br>DNS ←→ veth-dns/veth-gw-dns ←→ GATEWAY (192.168.30.0/24)<br>WEB ←→ veth-web/veth-gw-web ←→ GATEWAY (192.168.40.0/24)<br>ISP ←→ veth-isp/veth-gw-isp ←→ GATEWAY (209.165.200.x/27)</div></div>
+  </div>`},
+ {title:'Part 1 — Vérification réseau (Steps 1-6)',sub:'Prérequis : Lab0 + Lab3 + Lab4',num:'Slide 2 / 9',
+  html:`<div class="slide-body">
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#eff6ff;color:#2563eb">1-3</div><div class="sc-title">Lab0 + Lab3 : Topologie + SNAT</div></div><div class="sc-body"><div class="cmd-block"><span class="cmt"># Step 1: Exécuter Lab0</span>
+bash ~/network-admin/lab0/setup-lab0.sh
+<span class="cmt"># Step 3: Exécuter Lab3 (SNAT)</span>
+bash ~/network-admin/lab3/enable_static_nat.sh
+<span class="cmt"># Step 2: Tests connectivité</span>
+sudo ip netns exec PC1 ping -c 3 192.168.10.1
+sudo ip netns exec GATEWAY ping -c 3 209.165.200.225</div></div></div>
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#fffbeb;color:#d97706">5-6</div><div class="sc-title">Lab4 : DNS BIND9</div></div><div class="sc-body"><div class="cmd-block"><span class="cmt"># Step 5: Exécuter Lab4</span>
+bash ~/network-admin/lab4/enable_dns.sh
+<span class="cmt"># Step 6: Tests DNS</span>
+sudo ip netns exec PC1 ping -c 1 192.168.30.2
+sudo ip netns exec PC1 dig PC2.lab.local +short
+sudo ip netns exec DNS named-checkconf
+sudo ip netns exec DNS named-checkzone lab.local /etc/bind/db.lab.local</div>
+<div class="analysis-box" style="margin-top:6px"><div class="albl">Note importante</div>Le DNS Lab4 utilise lab.local mais .local est réservé par mDNS (Multicast DNS). Dans Lab5, on migre vers lab.test pour éviter ce conflit.</div>
+</div></div>
+  </div>`},
+ {title:'Part 2 — Création du Namespace WEB (Steps 1-2)',sub:'ip netns add WEB + veth + IP',num:'Slide 3 / 9',
+  html:`<div class="slide-body">
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#ecfdf5;color:#059669">1</div><div class="sc-title">Créer et configurer le namespace WEB</div></div><div class="sc-body">
+    <div class="cmd-block"><span class="cmt"># Créer namespace WEB</span>
+sudo ip netns add WEB
+ip netns list
+<span class="cmt"># Connecter WEB à GATEWAY via paire veth</span>
+sudo ip link add veth-gw-web type veth peer name veth-web
+sudo ip link set veth-gw-web netns GATEWAY
+sudo ip link set veth-web netns WEB
+<span class="cmt"># Assigner les IPs</span>
+sudo ip netns exec WEB ip addr add 192.168.40.2/24 dev veth-web
+sudo ip netns exec WEB ip link set veth-web up
+sudo ip netns exec WEB ip link set lo up
+sudo ip netns exec GATEWAY ip addr add 192.168.40.1/24 dev veth-gw-web
+sudo ip netns exec GATEWAY ip link set veth-gw-web up
+<span class="cmt"># Routes</span>
+sudo ip netns exec WEB ip route add default via 192.168.40.1
+sudo ip netns exec PC1 ip route replace 192.168.40.0/24 via 192.168.10.1
+sudo ip netns exec PC2 ip route replace 192.168.40.0/24 via 192.168.20.1
+<span class="cmt"># Tests</span>
+sudo ip netns exec WEB ping -c 3 192.168.40.1   <span class="cmt"># GW depuis WEB</span>
+sudo ip netns exec WEB ping -c 3 192.168.10.10  <span class="cmt"># PC1 depuis WEB</span></div></div></div>
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#ecfdf5;color:#059669">2</div><div class="sc-title">DNS dans WEB + NAT</div></div><div class="sc-body">
+    <div class="cmd-block">sudo ip netns exec WEB bash -c 'echo "nameserver 192.168.30.2" > /etc/resolv.conf'
+sudo ip netns exec WEB bash -c 'echo "nameserver 8.8.8.8" >> /etc/resolv.conf'
+<span class="cmt"># Step 5: NAT pour WEB</span>
+sudo ip netns exec GATEWAY iptables -t nat -A POSTROUTING \
+  -s 192.168.40.0/24 -o veth-gw-isp -j MASQUERADE
+sudo ip netns exec ISP ip route add 192.168.40.0/24 via 209.165.200.226
+<span class="cmt"># Tests</span>
+sudo ip netns exec WEB dig google.com          <span class="cmt"># Test DNS</span>
+sudo ip netns exec WEB ping 8.8.8.8             <span class="cmt"># Test NAT</span></div></div></div>
+  </div>`},
+ {title:'Part 2 — Installation Apache HTTP (Steps 7-9)',sub:'apt install apache2 + port 80',num:'Slide 4 / 9',
+  html:`<div class="slide-body">
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#ecfdf5;color:#059669">7</div><div class="sc-title">Installer Apache Web Server</div></div><div class="sc-body">
+    <div class="cmd-block"><span class="cmt"># Installer Apache dans le namespace WEB</span>
+sudo ip netns exec WEB apt update
+sudo ip netns exec WEB apt install -y apache2
+<span class="cmt"># Fix répertoires runtime (requis pour les namespaces)</span>
+sudo ip netns exec WEB mkdir -p /run/apache2 /var/log/apache2
+sudo ip netns exec WEB chown www-data:www-data /run/apache2 /var/log/apache2
+<span class="cmt"># Démarrer Apache (systemctl ne fonctionne pas dans les namespaces !)</span>
+sudo ip netns exec WEB bash -c 'source /etc/apache2/envvars && \
+  /usr/sbin/apache2 -k start -DFOREGROUND &'
+<span class="cmt"># Vérifier</span>
+sudo ip netns exec WEB ss -tulnp | grep :80
+<span class="out">tcp LISTEN 0 511 *:80 users:(("apache2",pid=11270,fd=4))</span></div></div></div>
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#ecfdf5;color:#059669">8-9</div><div class="sc-title">Tests HTTP</div></div><div class="sc-body">
+    <div class="cmd-block"><span class="cmt"># Step 8: Créer page web et tester</span>
+sudo ip netns exec WEB bash -c 'echo "&lt;h1&gt;Web Server is running&lt;/h1&gt;" > /var/www/html/index.html'
+sudo ip netns exec WEB curl http://127.0.0.1      <span class="cmt"># Test local</span>
+sudo ip netns exec PC1 curl http://192.168.40.2   <span class="cmt"># Test par IP</span>
+<span class="cmt"># Step 9: Test par DNS (retourne d'abord une erreur !)</span>
+sudo ip netns exec PC1 curl http://web.lab.test
+<span class="err">curl: (6) Could not resolve host: web.lab.test
+# → Normal ! Le DNS n'a pas encore l'enregistrement web.</span></div>
+    <div class="analysis-box"><div class="albl">Pourquoi l'erreur DNS ?</div>curl interroge /etc/resolv.conf → 192.168.30.2 (BIND9). Mais BIND9 Lab4 ne connaît que PC1 et PC2. Il faut ajouter "web IN A 192.168.40.2" (Step 10).</div>
+   </div></div>
+  </div>`},
+ {title:'Part 2 — Mise à jour DNS (Steps 10-12)',sub:'Ajout enreg. web + migration lab.local→lab.test',num:'Slide 5 / 9',
+  html:`<div class="slide-body">
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#fffbeb;color:#d97706">10</div><div class="sc-title">Ajouter le serveur WEB dans DNS</div></div><div class="sc-body">
+    <div class="cmd-block"><span class="cmt"># Arrêter DNS temporairement</span>
+sudo ip netns exec DNS systemctl stop bind9
+<span class="cmt"># Renommer zone si encore .local (fix conflit mDNS)</span>
+sudo ip netns exec DNS mv /etc/bind/db.lab.local /etc/bind/db.lab.test
+<span class="cmt"># Mettre à jour named.conf.local</span>
+zone "lab.test" {
+  type master;
+  file "/etc/bind/db.lab.test";
+};
+<span class="cmt"># Contenu db.lab.test</span>
+$TTL 604800
+@ IN SOA ns.lab.test. admin.lab.test. (20260101 ...)
+@ IN NS ns.lab.test.
+ns  IN A 192.168.30.2
+pc1 IN A 192.168.10.10
+pc2 IN A 192.168.20.10
+web IN A <span class="out">192.168.40.2</span>     <span class="cmt">&lt;-- AJOUT clé</span></div></div></div>
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#fffbeb;color:#d97706">11-12</div><div class="sc-title">Redémarrer BIND9 + Tests finaux</div></div><div class="sc-body">
+    <div class="cmd-block"><span class="cmt"># Redémarrer BIND9 (méthode namespace)</span>
+sudo ip netns exec DNS pkill named || true
+sudo ip netns exec DNS named -g -u root -c /etc/bind/named.conf &
+<span class="cmt"># Step 11: Vérifier DNS</span>
+sudo ip netns exec DNS ss -ulnp | grep :53
+<span class="cmt"># Step 12: Tests finaux</span>
+sudo ip netns exec PC1 dig web.lab.test @192.168.30.2 +short
+<span class="out">192.168.40.2</span>
+sudo ip netns exec PC1 curl http://web.lab.test
+<span class="out">&lt;h1&gt;Web Server is running&lt;/h1&gt;</span></div></div></div>
+  </div>`},
+ {title:'Part 3 — HTTPS : Certificat SSL (Steps 1-2)',sub:'OpenSSL req -x509 + modules Apache',num:'Slide 6 / 9',
+  html:`<div class="slide-body">
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#f5f3ff;color:#7c3aed">1</div><div class="sc-title">Installer modules SSL et OpenSSL</div></div><div class="sc-body">
+    <div class="cmd-block"><span class="cmt"># Pour sécurité du script</span>
+set -e
+sudo ip netns exec WEB apt install -y openssl apache2
+<span class="cmt"># Activer modules Apache SSL</span>
+sudo ip netns exec WEB a2enmod ssl
+sudo ip netns exec WEB a2enmod headers</div></div></div>
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#f5f3ff;color:#7c3aed">2</div><div class="sc-title">Générer le certificat auto-signé</div></div><div class="sc-body">
+    <div class="cmd-block">sudo ip netns exec WEB mkdir -p /etc/apache2/ssl
+sudo ip netns exec WEB openssl req -x509 -nodes -days 365 \
+  -newkey rsa:2048 \
+  -keyout /etc/apache2/ssl/web.lab.test.key \
+  -out    /etc/apache2/ssl/web.lab.test.crt \
+  -subj   "/C=MA/ST=Rabat/O=UIR/CN=web.lab.test"</div>
+    <table class="ssl-table" style="margin-top:8px">
+     <tr><th>Option</th><th>Signification</th></tr>
+     <tr><td>req -x509</td><td>Créer un certificat auto-signé</td></tr>
+     <tr><td>-nodes</td><td>Pas de mot de passe (Apache démarre automatiquement)</td></tr>
+     <tr><td>-days 365</td><td>Valide 1 an</td></tr>
+     <tr><td>rsa:2048</td><td>Clé RSA sécurisée</td></tr>
+     <tr><td>CN=web.lab.test</td><td>Doit correspondre au ServerName Apache</td></tr>
+    </table>
+   </div></div>
+  </div>`},
+ {title:'Part 3 — HTTPS : VirtualHost + Tests (Steps 3-5)',sub:'VirtualHost *:443 + curl -sk',num:'Slide 7 / 9',
+  html:`<div class="slide-body">
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#f5f3ff;color:#7c3aed">3</div><div class="sc-title">Créer le VirtualHost HTTPS</div></div><div class="sc-body">
+    <div class="cmd-block">sudo ip netns exec WEB bash -c 'cat > /etc/apache2/sites-available/web-ssl.conf &lt;&lt;EOF
+&lt;VirtualHost *:443&gt;
+    ServerName web.lab.test
+    DocumentRoot /var/www/html
+    SSLEngine on
+    SSLCertificateFile    /etc/apache2/ssl/web.lab.test.crt
+    SSLCertificateKeyFile /etc/apache2/ssl/web.lab.test.key
+    &lt;Directory /var/www/html&gt;
+        AllowOverride All
+        Require all granted
+    &lt;/Directory&gt;
+    Header always set Strict-Transport-Security \
+        "max-age=63072000; includeSubDomains; preload"
+&lt;/VirtualHost&gt;
+EOF'</div></div></div>
+   <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#f5f3ff;color:#7c3aed">4-5</div><div class="sc-title">Activer HTTPS + Tests</div></div><div class="sc-body">
+    <div class="cmd-block"><span class="cmt"># Step 4: Activer le site et redémarrer Apache</span>
+sudo ip netns exec WEB a2ensite web-ssl.conf
+sudo ip netns exec WEB bash -c 'source /etc/apache2/envvars && \
+  /usr/sbin/apache2 -k restart'
+<span class="cmt"># Step 5: Tests HTTPS</span>
+sudo ip netns exec WEB curl -k https://127.0.0.1
+sudo ip netns exec PC1 curl -k https://192.168.40.2
+sudo ip netns exec PC1 curl -k https://web.lab.test
+<span class="out">&lt;h1&gt;Web Server is running (HTTPS)&lt;/h1&gt;</span></div>
+    <div class="analysis-box"><div class="albl">-k ou -sk avec curl</div>-k = insecure (ignore la vérification du certificat CA)<br>-s = silent (pas de barre de progression)<br>Normal pour les certificats auto-signés en lab.</div>
+   </div></div>
+  </div>`},
+ {title:'Part 3 — Tests de validation (Slides 5-9 du TP)',sub:'Connectivité · DNS · Ports · HTTPS · Certificat',num:'Slide 8 / 9',
+  html:`<div class="slide-body">
+   <div class="test-row">
+    <div class="test-cmd-box"><div class="test-cmd-hdr">Test LAN (Slide 5)</div><div class="test-cmd-body" style="font-family:'JetBrains Mono',monospace">sudo ip netns exec PC1 ping -c 3 192.168.10.1</div></div>
+    <div class="test-cmd-box"><div class="test-cmd-hdr">Output</div><div class="test-cmd-body"><span class="test-out">64 bytes icmp_seq=1 ttl=64 time=5.58ms<br>3 packets, 0% packet loss</span><br><span class="test-ok">✓ TTL=64 (même LAN)</span></div></div>
+   </div>
+   <div class="test-row">
+    <div class="test-cmd-box"><div class="test-cmd-hdr">Test Ports Apache (Slide 6)</div><div class="test-cmd-body" style="font-family:'JetBrains Mono',monospace">sudo ip netns exec WEB ss -tulnp | grep -E ':80|:443'</div></div>
+    <div class="test-cmd-box"><div class="test-cmd-hdr">Output</div><div class="test-cmd-body"><span class="test-out">tcp LISTEN *:80 apache2 (pid=11270)<br>tcp LISTEN *:443 apache2 (pid=11270)</span><br><span class="test-ok">✓ HTTP + HTTPS actifs</span></div></div>
+   </div>
+   <div class="test-row">
+    <div class="test-cmd-box"><div class="test-cmd-hdr">Validation DNS (Slide 7)</div><div class="test-cmd-body" style="font-family:'JetBrains Mono',monospace">sudo ip netns exec DNS named-checkzone lab.test /etc/bind/db.lab.test</div></div>
+    <div class="test-cmd-box"><div class="test-cmd-hdr">Output</div><div class="test-cmd-body"><span class="test-out">zone lab.test/IN: loaded serial 20260101<br>OK</span><br><span class="test-ok">✓ Zone valide</span></div></div>
+   </div>
+   <div class="test-row">
+    <div class="test-cmd-box"><div class="test-cmd-hdr">Résolution DNS (Slide 8)</div><div class="test-cmd-body" style="font-family:'JetBrains Mono',monospace">sudo ip netns exec PC1 dig web.lab.test +short</div></div>
+    <div class="test-cmd-box"><div class="test-cmd-hdr">Output</div><div class="test-cmd-body"><span class="test-out">192.168.40.2</span><br><span class="test-ok">✓ DNS résout</span></div></div>
+   </div>
+   <div class="test-row">
+    <div class="test-cmd-box"><div class="test-cmd-hdr">HTTPS bout-en-bout (Slide 9)</div><div class="test-cmd-body" style="font-family:'JetBrains Mono',monospace">sudo ip netns exec PC1 curl -k https://web.lab.test</div></div>
+    <div class="test-cmd-box"><div class="test-cmd-hdr">Output</div><div class="test-cmd-body"><span class="test-out" style="font-size:12px;font-weight:700">&lt;h1&gt;LAB 5 OK - WEB SERVER&lt;/h1&gt;</span><br><span class="test-ok">✓ DNS ✓ Routing ✓ TLS ✓</span></div></div>
+   </div>
+  </div>`},
+ {title:'Scripts Bash Lab 5 (Steps 13-14)',sub:'enable_webserver.sh · enable_https.sh · cleanup_webserver.sh · enable_external_https.sh',num:'Slide 9 / 9',
+  html:`<div class="slide-body">
+   <div class="s2col">
+    <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#ecfdf5;color:#059669">13</div><div class="sc-title">enable_webserver.sh</div></div><div class="sc-body">
+     <div class="cmd-block"><span class="cmt"># Suppose Lab0+Lab3+Lab4 en place</span>
+<span class="out">✓ Crée namespace WEB (192.168.40.2)
+✓ Connecte via veth-gw-web
+✓ Configure routes PC1/PC2 → WEB
+✓ Configure NAT WEB → ISP
+✓ Configure resolv.conf WEB
+✓ Installe Apache2
+✓ Crée page HTML de test
+✓ Démarre Apache (http:80)
+✓ Met à jour zone DNS (web IN A)
+✓ Redémarre BIND9</span></div>
+    </div></div>
+    <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#f5f3ff;color:#7c3aed">P3/6</div><div class="sc-title">enable_https.sh</div></div><div class="sc-body">
+     <div class="cmd-block"><span class="cmt"># Suppose enable_webserver.sh exécuté</span>
+<span class="out">✓ a2enmod ssl + headers
+✓ Génère certificat RSA:2048
+✓ Crée VirtualHost *:443
+✓ a2ensite web-ssl.conf
+✓ Redémarre Apache avec SSL
+✓ Tests: curl -sk https://web.lab.test</span></div>
+    </div></div>
+    <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#fff1f2;color:#dc2626">14</div><div class="sc-title">cleanup_webserver.sh</div></div><div class="sc-body">
+     <div class="cmd-block"><span class="cmt"># Supprime WEB seulement (pas Lab0/3/4)</span>
+<span class="out">✓ Arrête apache2
+✓ Supprime namespace WEB
+✓ Supprime veth-gw-web/veth-web
+✓ Supprime règle NAT 192.168.40.0/24
+✓ Supprime routes PC1/PC2 → WEB
+✓ Nettoie fichiers SSL Apache
+✓ Lab0/Lab3/Lab4 non affectés</span></div>
+    </div></div>
+    <div class="step-card"><div class="sc-hdr"><div class="sc-num" style="background:#fff7ed;color:#ea580c">P3/8</div><div class="sc-title">enable_external_https.sh (Bonus)</div></div><div class="sc-body">
+     <div class="cmd-block"><span class="cmt"># DNAT : exposition externe HTTPS</span>
+<span class="out">✓ PREROUTING DNAT
+   209.165.200.226:443 → 192.168.40.2:443
+✓ FORWARD autorisé
+✓ Test: ISP → GW → WEB OK</span></div>
+    </div></div>
+   </div>
+  </div>`},
+];
+function buildSlides(){
+  if(slidesBuilt)return;slidesBuilt=true;
+  const wrap=document.getElementById('slidesWrap');const dots=document.getElementById('slideDots');dots.innerHTML='';
+  SLIDES.forEach((s,i)=>{
+    const slide=document.createElement('div');slide.className='slide'+(i===0?' active':'');slide.id='sl-'+i;
+    slide.innerHTML=`<div class="slide-num">${s.num}</div><div class="slide-title">${s.title}</div><div class="slide-sub">${s.sub}</div><div class="slide-sep"></div>${s.html}`;
+    wrap.appendChild(slide);
+    const dot=document.createElement('div');dot.className='sdot'+(i===0?' active':'');dot.onclick=()=>goSlide(i);dots.appendChild(dot);
+  });
+  updateSlideLabel();
+}
+function goSlide(n){document.querySelectorAll('.slide').forEach((s,i)=>s.classList.toggle('active',i===n));document.querySelectorAll('.sdot').forEach((d,i)=>d.classList.toggle('active',i===n));curSlide=n;updateSlideLabel();}
+function nextSlide(){if(curSlide<SLIDES.length-1)goSlide(curSlide+1);}
+function prevSlide(){if(curSlide>0)goSlide(curSlide-1);}
+function updateSlideLabel(){document.getElementById('slideLabel').textContent=SLIDES[curSlide]?.num||'';}
+
+window.addEventListener('resize',()=>{buildSVG(false);if(document.getElementById('p2').classList.contains('active'))buildFluxSvg();});
+buildList();buildSVG(false);
+</script>
+</body>
+</html>
